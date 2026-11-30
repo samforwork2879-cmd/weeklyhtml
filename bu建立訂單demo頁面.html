@@ -92,10 +92,35 @@
       color: #495057 !important;
       cursor: not-allowed;
     }
+
+    .bu-page-nav {
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      background: #fff;
+      box-shadow: 0 0.125rem 0.25rem rgba(15, 23, 42, 0.05);
+    }
+
+    .bu-page-nav .nav-link {
+      color: #475569;
+      font-weight: 600;
+      border-radius: 0.5rem;
+    }
+
+    .bu-page-nav .nav-link.active {
+      color: #fff;
+      background: #0d6efd;
+    }
   </style>
 </head>
 <body>
   <div class="container-fluid py-4 px-lg-4" style="max-width: 1440px;">
+    <nav class="bu-page-nav d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 mb-3" aria-label="BU作業頁面導覽">
+      <span class="small fw-bold text-secondary px-2">BU優化作業</span>
+      <div class="nav nav-pills gap-1">
+        <a class="nav-link active" href="bu建立訂單demo頁面.html" aria-current="page">建立訂單</a>
+        <a class="nav-link" href="bu檢視訂單demo頁面.html">檢視與簽核</a>
+      </div>
+    </nav>
     <!-- 頂部標題 -->
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
       <div>
