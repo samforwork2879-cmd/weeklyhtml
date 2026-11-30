@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WMS 倉儲異動簽核平台 - 序列式建單與主單封裝</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; background-color: #f3f4f6; }
+  </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-slate-800 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-3">
+        <i class="fa-solid fa-boxes-stacked text-blue-400 text-xl"></i>
+        <span class="font-bold text-lg tracking-wide">WMS 倉儲異動簽核平台</span>
+        <span class="text-xs bg-blue-500/20 text-blue-200 border border-blue-400/30 px-2.5 py-0.5 rounded-full">序列式建單模式</span>
+      </div>
+      <div class="flex items-center space-x-4 text-sm">
+        <span class="text-slate-300"><i class="fa-regular fa-user mr-1"></i> 建立人員：林小美 (生管專員)</span>
+        <button onclick="resetAll()" class="bg-slate-700 hover:bg-slate-600 text-slate-200 px-3 py-1.5 rounded text-xs font-medium transition">
+          <i class="fa-solid fa-rotate-left mr-1"></i> 清空重填
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 1. 作業序列進度條 (Sequence Pipeline) -->
+    <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+      <div class="flex flex-wrap justify-between items-center gap-2 mb-4">
+        <div>
+          <h1 class="text-lg font-bold text-gray-900">建立異動作業序列</h1>
+          <p class="text-xs text-gray-500 mt-0.5">請依照實際作業先後順序建立子單（例如：先「移倉 TR」➔ 再「改狀況別 SC」或「改包裝 RP」），完成後统一封裝送出至主單。</p>
+        </div>
+        <div class="text-xs font-medium text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-100">
+          已建立序列：<span id="seq-count" class="font-bold">0</span> 張子單
+        </div>
+      </div>
+
+      <!-- 序列視覺化橫向捲動區 -->
+      <div id="sequence-pipeline" class="flex items-center space-x-3 overflow-x-auto pb-2 min-h-[84px]">
+        <!-- 由 JS 動態渲染 -->
+      </div>
+    </section>
+
+    <!-- 2. 主工作區：左側建立子單表單 + 右側主單封裝清單 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 左側 7 欄：建立單一子單表單 -->
+      <div class="lg:col-span-7">
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div class="bg-gray-50 px-5 py-3.5 border-b border-gray-200 flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center space-x-2">
+              <span class="w-6 h-6 rounded-full bg-blue-600 text-white text-xs font-bold flex items-center justify-center" id="next-step-num">1</span>
+              <h2 class="font-bold text-gray-800">新增第 <span id="next-step-text">1</span> 階段子單</h2>
+            </div>
+
+            <!-- 子單類型選擇器 -->
+            <div class="inline-flex rounded-lg bg-gray-200/80 p-1 text-xs font-semibold" id="type-selector">
+              <button type="button" onclick="switchSubformType('TR')" id="btn-type-TR" class="px-3 py-1.5 rounded-md bg-teal-600 text-white shadow-sm transition">
+                TR 移倉單
+              </button>
+              <button type="button" onclick="switchSubformType('SC')" id="btn-type-SC" class="px-3 py-1.5 rounded-md text-gray-700 hover:bg-white/60 transition">
+                SC 狀況別單
+              </button>
+              <button type="button" onclick="switchSubformType('RP')" id="btn-type-RP" class="px-3 py-1.5 rounded-md text-gray-700 hover:bg-white/60 transition">
+                RP 改包裝單
+              </button>
+            </div>
+          </div>
+
+          <!-- 前序步驟提示 Banner -->
+          <div id="prev-step-hint" class="hidden px-5 py-2.5 bg-amber-50 border-b border-amber-100 text-xs text-amber-800 flex items-center justify-between">
+            <span id="prev-step-hint-text"></span>
+            <button type="button" onclick="applyPrevHint()" class="underline font-bold hover:text-amber-950 ml-2 shrink-0">
+              套用前一步驟資訊
+            </button>
+          </div>
+
+          <form id="subform-builder" onsubmit="addSubformToSequence(event)" class="p-5 space-y-4">
+            <!-- 動態表單欄位由 JS 渲染 -->
+            <div id="dynamic-fields-container" class="space-y-4"></div>
+
+            <!-- 主單明細層級備註 -->
+            <div class="pt-2 border-t border-gray-100">
+              <label class="block text-xs font-semibold text-gray-600 mb-1">此子單明細備註（對應主單明細.備註）</label>
+              <input type="text" id="subform-remark-input" placeholder="例如：先調撥至電商倉，再進行品檢改狀況別..." 
+                     class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+
+            <div class="flex justify-end space-x-2 pt-2">
+              <button type="reset" class="px-4 py-2 text-xs font-medium text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-lg transition">
+                清除欄位
+              </button>
+              <button type="submit" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 hover:bg-blue-500 rounded-lg shadow-sm transition">
+                <i class="fa-solid fa-plus mr-1"></i> 加入作業序列
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+
+      <!-- 右側 5 欄：主單封裝區 (Master Wrapper) -->
+      <div class="lg:col-span-5">
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden flex flex-col h-full">
+          <div class="bg-slate-800 text-white px-5 py-3.5 flex justify-between items-center">
+            <div>
+              <h2 class="font-bold text-sm"><i class="fa-solid fa-layer-group mr-1.5 text-blue-400"></i>主單封裝區 (Master)</h2>
+              <p class="text-[11px] text-slate-300">確認順序後，一鍵封裝為完整主單送出簽核</p>
+            </div>
+            <span class="text-xs font-mono bg-slate-700 px-2.5 py-1 rounded text-blue-300">REQ-AUTO</span>
+          </div>
+
+          <div class="p-5 space-y-4 flex-1 flex flex-col justify-between">
+            <div class="space-y-4">
+              <!-- 主單標頭資訊 -->
+              <div class="bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-xs space-y-2">
+                <div class="flex justify-between">
+                  <span class="text-gray-500">建立者：</span>
+                  <span class="font-semibold text-gray-800">林小美</span>
+                </div>
+                <div class="flex justify-between">
+                  <span class="text-gray-500">初始主單狀態：</span>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 font-medium">0: 待簽</span>
+                </div>
+                <div>
+                  <label class="block text-gray-500 mb-1">主單整體說明 / 備註：</label>
+                  <input type="text" id="master-note" value="跨倉調撥後接續庫存狀態調整作業" 
+                         class="w-full px-2.5 py-1.5 bg-white border border-gray-300 rounded text-xs focus:outline-none focus:ring-2 focus:ring-blue-500">
+                </div>
+              </div>
+
+              <!-- 已加入主單的明細排序清單 -->
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-xs font-bold text-gray-600 uppercase tracking-wider">已排定明細順序（主單明細）</span>
+                  <span class="text-[11px] text-gray-400">可調整先後</span>
+                </div>
+                <div id="master-queue-list" class="space-y-2 max-h-[340px] overflow-y-auto pr-1">
+                  <!-- 由 JS 渲染 -->
+                </div>
+              </div>
+            </div>
+
+            <!-- 送出封裝按鈕 -->
+            <div class="pt-4 border-t border-gray-100 mt-4">
+              <button id="btn-submit-master" onclick="packageAndSubmitMaster()" disabled
+                      class="w-full py-2.5 px-4 rounded-lg font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-500 disabled:bg-gray-300 disabled:cursor-not-allowed shadow-sm transition flex items-center justify-center space-x-2">
+                <i class="fa-solid fa-paper-plane"></i>
+                <span>封裝並送出主單（啟動簽核）</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </div>
+
+    <!-- 3. 封裝結果預覽區 (模擬送出後產生的主單 + 明細 + 子單 + Log 資料結構) -->
+    <section id="result-section" class="hidden bg-slate-900 text-slate-100 rounded-xl shadow-lg p-5 space-y-3">
+      <div class="flex justify-between items-center border-b border-slate-700 pb-3">
+        <div class="flex items-center space-x-2">
+          <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
+          <h3 class="font-bold text-base">主單已封裝完成！（模擬後端接收之完整資料庫結構）</h3>
+        </div>
+        <button onclick="copyJsonResult()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded border border-slate-600 transition">
+          <i class="fa-regular fa-copy mr-1"></i> 複製 JSON
+        </button>
+      </div>
+      <pre id="json-output" class="text-xs font-mono text-emerald-300 overflow-x-auto max-h-96 leading-relaxed"></pre>
+    </section>
+
+  </main>
+
+  <script>
+    let currentType = 'TR';
+    let sequenceList = []; // 存放依序建立的子單
+
+    const typeMeta = {
+      TR: { code: 'TR', name: '移倉表單明細', badge: 'bg-teal-600 text-white', border: 'border-teal-200 bg-teal-50/40' },
+      SC: { code: 'SC', name: '狀況別表單明細', badge: 'bg-indigo-600 text-white', border: 'border-indigo-200 bg-indigo-50/40' },
+      RP: { code: 'RP', name: '改包裝表單明細', badge: 'bg-purple-600 text-white', border: 'border-purple-200 bg-purple-50/40' }
+    };
+
+    // 切換子單類型表單
+    function switchSubformType(type) {
+      currentType = type;
+
+      ['TR', 'SC', 'RP'].forEach(t => {
+        const btn = document.getElementById(`btn-type-${t}`);
+        if (t === type) {
+          btn.className = `px-3 py-1.5 rounded-md ${typeMeta[t].badge} shadow-sm transition`;
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-md text-gray-700 hover:bg-white/60 transition';
+        }
+      });
+
+      renderDynamicFields();
+      updatePrevHint();
+    }
+
+    // 渲染不同子單的輸入欄位
+    function renderDynamicFields() {
+      const container = document.getElementById('dynamic-fields-container');
+
+      if (currentType === 'TR') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">改前倉庫 *</label>
+              <select id="tr-before-wh" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                <option value="A01-總倉">A01-總倉</option>
+                <option value="E01-備品倉">E01-備品倉</option>
+                <option value="Q01-待驗倉">Q01-待驗倉</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">改後倉庫 *</label>
+              <select id="tr-after-wh" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                <option value="E02-電商倉">E02-電商倉</option>
+                <option value="A01-總倉">A01-總倉</option>
+                <option value="R01-退貨倉">R01-退貨倉</option>
+              </select>
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">商品編號 *</label>
+              <input type="text" id="tr-sku" value="PROD-2040" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">批號</label>
+              <input type="text" id="tr-lot" value="LOT-901" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">儲位</label>
+              <input type="text" id="tr-bin" value="C-04-01" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-gray-600 mb-1">移倉數量 *</label>
+            <input type="number" id="tr-qty" value="200" min="1" required class="w-full sm:w-48 px-3 py-2 text-sm border border-gray-300 rounded-lg">
+          </div>
+        `;
+      } else if (currentType === 'SC') {
+        container.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">來源倉庫 *</label>
+              <select id="sc-wh" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg bg-white">
+                <option value="E02-電商倉">E02-電商倉</option>
+                <option value="A01-總倉">A01-總倉</option>
+                <option value="R01-退貨倉">R01-退貨倉</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">商品編號 *</label>
+              <input type="text" id="sc-sku" value="PROD-2040" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">數量 *</label>
+              <input type="number" id="sc-qty" value="200" min="1" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">批號</label>
+              <input type="text" id="sc-lot" value="LOT-901" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">儲位</label>
+              <input type="text" id="sc-bin" value="C-04-01" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">改前狀況別</label>
+                <input type="text" id="sc-before" value="待驗品" class="w-full px-2 py-2 text-sm border border-gray-300 rounded-lg">
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-gray-600 mb-1">改後狀況別</label>
+                <input type="text" id="sc-after" value="良品" class="w-full px-2 py-2 text-sm border border-indigo-300 bg-indigo-50/40 rounded-lg font-semibold text-indigo-900">
+              </div>
+            </div>
+          </div>
+        `;
+      } else if (currentType === 'RP') {
+        container.innerHTML = `
+          <div class="p-3 rounded-lg bg-gray-50 border border-gray-200 space-y-3">
+            <div class="text-xs font-bold text-gray-700">改前商品資訊</div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input type="text" id="rp-b-sku" placeholder="改前商品" value="PROD-3001" required class="px-2.5 py-1.5 text-xs border rounded-lg bg-white">
+              <input type="text" id="rp-b-name" placeholder="改前商品名稱" value="經典濾掛單包" class="px-2.5 py-1.5 text-xs border rounded-lg bg-white">
+              <input type="text" id="rp-b-spec" placeholder="改前規格" value="10g/包" class="px-2.5 py-1.5 text-xs border rounded-lg bg-white">
+              <input type="text" id="rp-b-status" placeholder="改前狀況別" value="良品" class="px-2.5 py-1.5 text-xs border rounded-lg bg-white">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">更改數量 *</label>
+              <input type="number" id="rp-qty" value="300" min="1" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">工作天數</label>
+              <input type="number" id="rp-days" value="3" min="1" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">改包裝成本單價</label>
+              <input type="number" step="0.1" id="rp-cost" value="12.5" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">預訂開始日</label>
+              <input type="date" id="rp-start" value="2026-11-25" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-gray-600 mb-1">預訂完成日</label>
+              <input type="date" id="rp-end" value="2026-11-27" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+            </div>
+          </div>
+
+          <div class="p-3 rounded-lg bg-purple-50/50 border border-purple-200 space-y-3">
+            <div class="text-xs font-bold text-purple-800">改後商品資訊</div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+              <input type="text" id="rp-a-sku" placeholder="改後商品" value="PKG-3001-3P" required class="px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white">
+              <input type="text" id="rp-a-name" placeholder="改後商品名稱" value="經典濾掛3入禮盒" class="px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white">
+              <input type="text" id="rp-a-spec" placeholder="改後規格" value="30g/盒" class="px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white">
+              <input type="text" id="rp-a-status" placeholder="改後狀況別" value="良品" class="px-2.5 py-1.5 text-xs border border-purple-200 rounded-lg bg-white">
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    // 檢查前一步驟並顯示連動提示
+    function updatePrevHint() {
+      const hintBox = document.getElementById('prev-step-hint');
+      const hintText = document.getElementById('prev-step-hint-text');
+
+      if (sequenceList.length === 0) {
+        hintBox.classList.add('hidden');
+        return;
+      }
+
+      const last = sequenceList[sequenceList.length - 1];
+      if (last.type === 'TR' && currentType === 'SC') {
+        hintBox.classList.remove('hidden');
+        hintText.innerHTML = `<i class="fa-solid fa-link mr-1.5"></i> 前一步驟為 <strong>移倉 (${last.data.afterWarehouse})</strong>，商品 <strong>${last.data.sku}</strong>（數量 <strong>${last.data.qty}</strong>）`;
+      } else if (last.type === 'TR' && currentType === 'TR') {
+        hintBox.classList.remove('hidden');
+        hintText.innerHTML = `<i class="fa-solid fa-link mr-1.5"></i> 前一步驟移入 <strong>${last.data.afterWarehouse}</strong>，可接續調撥商品 <strong>${last.data.sku}</strong>`;
+      } else {
+        hintBox.classList.add('hidden');
+      }
+    }
+
+    function applyPrevHint() {
+      if (sequenceList.length === 0) return;
+      const last = sequenceList[sequenceList.length - 1];
+      if (last.type === 'TR' && currentType === 'SC') {
+        document.getElementById('sc-wh').value = last.data.afterWarehouse;
+        document.getElementById('sc-sku').value = last.data.sku;
+        document.getElementById('sc-lot').value = last.data.lot;
+        document.getElementById('sc-bin').value = last.data.bin;
+        document.getElementById('sc-qty').value = last.data.qty;
+      } else if (last.type === 'TR' && currentType === 'TR') {
+        document.getElementById('tr-before-wh').value = last.data.afterWarehouse;
+        document.getElementById('tr-sku').value = last.data.sku;
+        document.getElementById('tr-lot').value = last.data.lot;
+        document.getElementById('tr-bin').value = last.data.bin;
+        document.getElementById('tr-qty').value = last.data.qty;
+      }
+    }
+
+    // 加入子單至序列
+    function addSubformToSequence(e) {
+      e.preventDefault();
+      const stepIndex = sequenceList.length + 1;
+      const remark = document.getElementById('subform-remark-input').value.trim();
+
+      let payload = {};
+      let summary = '';
+
+      if (currentType === 'TR') {
+        payload = {
+          beforeWarehouse: document.getElementById('tr-before-wh').value,
+          afterWarehouse: document.getElementById('tr-after-wh').value,
+          sku: document.getElementById('tr-sku').value.trim(),
+          lot: document.getElementById('tr-lot').value.trim(),
+          bin: document.getElementById('tr-bin').value.trim(),
+          qty: Number(document.getElementById('tr-qty').value)
+        };
+        summary = `${payload.sku} (${payload.qty})：${payload.beforeWarehouse} ➔ ${payload.afterWarehouse}`;
+      } else if (currentType === 'SC') {
+        payload = {
+          warehouse: document.getElementById('sc-wh').value,
+          sku: document.getElementById('sc-sku').value.trim(),
+          lot: document.getElementById('sc-lot').value.trim(),
+          bin: document.getElementById('sc-bin').value.trim(),
+          qty: Number(document.getElementById('sc-qty').value),
+          beforeStatus: document.getElementById('sc-before').value.trim(),
+          afterStatus: document.getElementById('sc-after').value.trim()
+        };
+        summary = `${payload.sku} (${payload.qty})：${payload.beforeStatus} ➔ ${payload.afterStatus}`;
+      } else if (currentType === 'RP') {
+        payload = {
+          beforeSku: document.getElementById('rp-b-sku').value.trim(),
+          beforeName: document.getElementById('rp-b-name').value.trim(),
+          beforeSpec: document.getElementById('rp-b-spec').value.trim(),
+          beforeStatus: document.getElementById('rp-b-status').value.trim(),
+          qty: Number(document.getElementById('rp-qty').value),
+          afterSku: document.getElementById('rp-a-sku').value.trim(),
+          afterName: document.getElementById('rp-a-name').value.trim(),
+          afterSpec: document.getElementById('rp-a-spec').value.trim(),
+          afterStatus: document.getElementById('rp-a-status').value.trim(),
+          startDate: document.getElementById('rp-start').value,
+          endDate: document.getElementById('rp-end').value,
+          workDays: Number(document.getElementById('rp-days').value),
+          unitCost: Number(document.getElementById('rp-cost').value)
+        };
+        summary = `${payload.beforeSku} ➔ ${payload.afterSku} (${payload.qty})`;
+      }
+
+      sequenceList.push({
+        uid: Date.now() + Math.random(),
+        type: currentType,
+        remark,
+        summary,
+        data: payload
+      });
+
+      document.getElementById('subform-remark-input').value = '';
+      renderAll();
+    }
+
+    // 調整順序
+    function moveItem(index, delta) {
+      const target = index + delta;
+      if (target < 0 || target >= sequenceList.length) return;
+      const temp = sequenceList[index];
+      sequenceList[index] = sequenceList[target];
+      sequenceList[target] = temp;
+      renderAll();
+    }
+
+    // 刪除子單
+    function removeItem(index) {
+      sequenceList.splice(index, 1);
+      renderAll();
+    }
+
+    function resetAll() {
+      sequenceList = [];
+      document.getElementById('result-section').classList.add('hidden');
+      renderAll();
+    }
+
+    // 渲染序列進度條與主單封裝清單
+    function renderAll() {
+      const nextStep = sequenceList.length + 1;
+      document.getElementById('seq-count').textContent = sequenceList.length;
+      document.getElementById('next-step-num').textContent = nextStep;
+      document.getElementById('next-step-text').textContent = nextStep;
+      document.getElementById('btn-submit-master').disabled = sequenceList.length === 0;
+
+      const pipeline = document.getElementById('sequence-pipeline');
+      const queueList = document.getElementById('master-queue-list');
+
+      if (sequenceList.length === 0) {
+        pipeline.innerHTML = `
+          <div class="w-full text-center py-4 text-xs text-gray-400 border-2 border-dashed border-gray-200 rounded-lg">
+            尚未建立任何子單。請從下方選擇類型（如先選 <strong>TR 移倉單</strong>，再選 <strong>SC 狀況別單</strong>）並加入序列。
+          </div>
+        `;
+        queueList.innerHTML = `
+          <div class="text-center py-10 text-xs text-gray-400">
+            主單目前尚無明細，請先在左側依序建立子單。
+          </div>
+        `;
+        updatePrevHint();
+        return;
+      }
+
+      // 1. 序列橫向步驟條
+      pipeline.innerHTML = sequenceList.map((item, idx) => {
+        const meta = typeMeta[item.type];
+        const arrow = idx < sequenceList.length - 1
+          ? `<div class="text-blue-500 font-bold px-1 shrink-0"><i class="fa-solid fa-arrow-right-long text-lg"></i></div>`
+          : '';
+        return `
+          <div class="border rounded-lg p-3 min-w-[210px] shrink-0 ${meta.border}">
+            <div class="flex justify-between items-center mb-1">
+              <span class="text-[11px] font-bold text-gray-500">步驟 ${idx + 1}</span>
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded ${meta.badge}">${meta.code}</span>
+            </div>
+            <div class="text-xs font-bold text-gray-800 truncate" title="${item.summary}">${item.summary}</div>
+            <div class="text-[11px] text-gray-500 truncate mt-0.5">${item.remark || '無備註'}</div>
+          </div>
+          ${arrow}
+        `;
+      }).join('');
+
+      // 2. 右側主單明細排序清單
+      queueList.innerHTML = sequenceList.map((item, idx) => {
+        const meta = typeMeta[item.type];
+        const detailIdPreview = `${item.type}-NEW-${String(idx + 1).padStart(2, '0')}`;
+        return `
+          <div class="flex items-center justify-between p-3 rounded-lg border border-gray-200 bg-gray-50/70">
+            <div class="flex items-center space-x-3 min-w-0">
+              <span class="w-6 h-6 rounded-full bg-slate-700 text-white text-xs font-bold flex items-center justify-center shrink-0">
+                ${idx + 1}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center space-x-1.5">
+                  <span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${meta.badge}">${item.type}</span>
+                  <span class="text-xs font-mono font-semibold text-gray-700">${detailIdPreview}</span>
+                </div>
+                <div class="text-xs text-gray-800 font-medium truncate mt-0.5">${item.summary}</div>
+              </div>
+            </div>
+            <div class="flex items-center space-x-1 shrink-0 ml-2">
+              <button type="button" onclick="moveItem(${idx}, -1)" ${idx === 0 ? 'disabled' : ''} title="上移"
+                      class="p-1.5 text-xs text-gray-600 hover:bg-gray-200 rounded disabled:opacity-30">
+                <i class="fa-solid fa-chevron-up"></i>
+              </button>
+              <button type="button" onclick="moveItem(${idx}, 1)" ${idx === sequenceList.length - 1 ? 'disabled' : ''} title="下移"
+                      class="p-1.5 text-xs text-gray-600 hover:bg-gray-200 rounded disabled:opacity-30">
+                <i class="fa-solid fa-chevron-down"></i>
+              </button>
+              <button type="button" onclick="removeItem(${idx})" title="移除"
+                      class="p-1.5 text-xs text-rose-600 hover:bg-rose-100 rounded">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      updatePrevHint();
+    }
+
+    // 封裝並送出主單（對應資料庫主單標頭 + 主單明細 + 子單 + 初始更動Log）
+    function packageAndSubmitMaster() {
+      const masterId = `REQ-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-002`;
+      const nowStr = new Date().toISOString().replace('T', ' ').slice(0, 19);
+      const masterNote = document.getElementById('master-note').value.trim();
+
+      const masterDetails = [];
+      const subForms = { SC: [], TR: [], RP: [] };
+      const initialLogs = [];
+
+      sequenceList.forEach((item, index) => {
+        const seq = index + 1;
+        const detailId = `${item.type}-${masterId.slice(-3)}-${String(seq).padStart(2, '0')}`;
+
+        // 1. 主單明細 (照建立順序編號)
+        masterDetails.push({
+          主單ID: masterId,
+          明細序號: seq,
+          明細ID: detailId,
+          簽核關卡: 1,
+          明細狀態: 0, // 0: 待簽
+          備註: item.remark || `${typeMeta[item.type].name}（第 ${seq} 步）`
+        });
+
+        // 2. 對應各子表單明細
+        if (item.type === 'SC') {
+          subForms.SC.push({
+            狀況別單ID: detailId,
+            狀況別明細序號: 1,
+            來源倉庫: item.data.warehouse,
+            商品: item.data.sku,
+            批號: item.data.lot,
+            儲位: item.data.bin,
+            數量: item.data.qty,
+            改前狀況別: item.data.beforeStatus,
+            改後狀況別: item.data.afterStatus
+          });
+        } else if (item.type === 'TR') {
+          subForms.TR.push({
+            移倉單ID: detailId,
+            移倉明細序號: 1,
+            改前倉庫: item.data.beforeWarehouse,
+            改後倉庫: item.data.afterWarehouse,
+            商品: item.data.sku,
+            批號: item.data.lot,
+            儲位: item.data.bin,
+            數量: item.data.qty
+          });
+        } else if (item.type === 'RP') {
+          subForms.RP.push({
+            改包裝單ID: detailId,
+            改包裝明細序號: 1,
+            改前商品: item.data.beforeSku,
+            改前商品名稱: item.data.beforeName,
+            改前商品規格: item.data.beforeSpec,
+            改前狀況別: item.data.beforeStatus,
+            更改數量: item.data.qty,
+            改後商品: item.data.afterSku,
+            改後商品名稱: item.data.afterName,
+            改後商品規格: item.data.afterSpec,
+            改後狀況別: item.data.afterStatus,
+            預訂開始日: item.data.startDate,
+            預訂完成日: item.data.endDate,
+            工作天數: item.data.workDays,
+            改包裝成本單價: item.data.unitCost
+          });
+        }
+
+        // 3. 建立初始 Log 紀錄
+        initialLogs.push({
+          明細ID: detailId,
+          明細序號: seq,
+          更改操作: '新增',
+          更改項目: `序列第 ${seq} 步 (${item.type})`,
+          原先內容: '-',
+          更改內容: item.summary,
+          更動人員: '林小美',
+          更動時間: nowStr
+        });
+      });
+
+      const packagedPayload = {
+        主單標頭: {
+          主單ID: masterId,
+          建立者: '林小美',
+          建立時間: nowStr,
+          主單狀態: 0, // 0: 待簽
+          說明: masterNote
+        },
+        主單明細: masterDetails,
+        子表單明細: subForms,
+        表單更動log: initialLogs
+      };
+
+      const resSection = document.getElementById('result-section');
+      document.getElementById('json-output').textContent = JSON.stringify(packagedPayload, null, 2);
+      resSection.classList.remove('hidden');
+      resSection.scrollIntoView({ behavior: 'smooth' });
+    }
+
+    function copyJsonResult() {
+      const text = document.getElementById('json-output').textContent;
+      navigator.clipboard.writeText(text).then(() => alert('已複製封裝後的 JSON 資料！'));
+    }
+
+    // 初始化
+    renderDynamicFields();
+    renderAll();
+  </script>
+</body>
+</html>

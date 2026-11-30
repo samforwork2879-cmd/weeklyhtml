@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WMS 倉儲異動簽核平台 - 主管/課長檢視與簽核</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Segoe UI', 'Microsoft JhengHei', sans-serif; background-color: #f3f4f6; }
+    .tab-active { border-bottom: 2px solid #2563eb; color: #2563eb; font-weight: 600; }
+  </style>
+</head>
+<body class="text-gray-800 antialiased">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-slate-800 text-white shadow-md">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
+      <div class="flex items-center space-x-3">
+        <i class="fa-solid fa-boxes-stacked text-blue-400 text-xl"></i>
+        <span class="font-bold text-lg tracking-wide">WMS 倉儲異動簽核平台</span>
+        <span class="text-xs bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 px-2.5 py-0.5 rounded-full">主管/課長簽核檢視</span>
+      </div>
+      <div class="flex items-center space-x-4 text-sm">
+        <div class="flex items-center space-x-2 bg-slate-700/80 px-3 py-1 rounded-lg text-xs">
+          <i class="fa-solid fa-user-tie text-amber-300"></i>
+          <span>簽核主管：<strong>王大明</strong></span>
+          <span class="text-slate-400">|</span>
+          <span class="text-blue-300">倉儲部 - 課長 (關卡層級 7)</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+
+    <!-- 1. 主單標頭與整體簽核狀態 (對應：主單標頭 Table) -->
+    <section class="bg-white rounded-xl shadow-sm border border-gray-200 p-5">
+      <div class="flex flex-wrap justify-between items-start gap-4 border-b border-gray-100 pb-4">
+        <div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span class="text-xs font-semibold uppercase tracking-wider bg-slate-100 text-slate-600 px-2.5 py-1 rounded">主單標頭</span>
+            <h1 class="text-xl font-bold text-gray-900">REQ-20261123-002</h1>
+            <span id="master-status-badge" class="px-3 py-1 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">
+              <i class="fa-solid fa-circle-half-stroke mr-1"></i> 3: 部分核准
+            </span>
+          </div>
+          <p class="text-sm text-gray-500 mt-1">主單說明：跨倉調撥後接續庫存狀態調整與改包裝作業（序列共 3 步驟）</p>
+        </div>
+        <div class="flex flex-wrap gap-6 text-sm bg-gray-50 px-4 py-2.5 rounded-lg border border-gray-100">
+          <div>
+            <span class="text-gray-400 block text-xs">建立者</span>
+            <span class="font-medium text-gray-800">林小美 (生管專員)</span>
+          </div>
+          <div>
+            <span class="text-gray-400 block text-xs">建立時間</span>
+            <span class="font-medium text-gray-800">2026-11-23 09:30:15</span>
+          </div>
+          <div>
+            <span class="text-gray-400 block text-xs">待我簽核明細</span>
+            <span id="my-pending-count" class="font-bold text-amber-600">1 筆</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 2. 作業序列鏈檢視 (延續建單順序：步驟 1 -> 步驟 2 -> 步驟 3) -->
+      <div class="mt-4">
+        <div class="flex justify-between items-center mb-2.5">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">
+            <i class="fa-solid fa-arrow-down-1-9 mr-1 text-blue-500"></i> 作業執行序列（依建單順序排列，點擊節點檢視明細）
+          </h2>
+          <span class="text-[11px] text-gray-400">建議依步驟先後順序審核</span>
+        </div>
+
+        <div id="sequence-nodes-bar" class="flex items-center space-x-3 overflow-x-auto pb-2">
+          <!-- 由 JS 渲染序列節點 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. 下半部工作區：左側子單內容與主管簽核操作 + 右側簽核明細與更動 Log -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- 左側 8 欄：子單內容 + 主管簽核決策區 -->
+      <div class="lg:col-span-8 space-y-6">
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <!-- 子單標題列 -->
+          <div class="bg-gray-50 px-5 py-3.5 border-b border-gray-200 flex flex-wrap justify-between items-center gap-2">
+            <div class="flex items-center space-x-2.5">
+              <span id="detail-step-pill" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-slate-800 text-white">步驟 1</span>
+              <span id="detail-type-badge" class="px-2 py-0.5 text-xs font-bold rounded bg-teal-600 text-white">TR</span>
+              <h3 class="font-bold text-gray-800" id="detail-title">移倉表單明細 (TR-002-01)</h3>
+            </div>
+            <span id="detail-status-pill" class="px-2.5 py-1 rounded-full text-xs font-semibold"></span>
+          </div>
+
+          <!-- 前後步驟關聯提示條 -->
+          <div id="sequence-context-banner" class="px-5 py-2.5 bg-slate-50 border-b border-gray-100 text-xs text-slate-600 flex items-center">
+            <!-- 由 JS 填入前後步驟關聯說明 -->
+          </div>
+
+          <!-- 主單明細備註 -->
+          <div class="px-5 py-2.5 bg-blue-50/40 border-b border-gray-100 text-xs text-gray-600 flex items-center">
+            <i class="fa-solid fa-circle-info text-blue-500 mr-2"></i>
+            <span>主單明細備註：<strong id="detail-remark" class="text-gray-800"></strong></span>
+          </div>
+
+          <!-- 子單欄位內容區 (TR / SC / RP) -->
+          <div class="p-5 overflow-x-auto" id="detail-content-body">
+            <!-- 由 JS 渲染 -->
+          </div>
+
+          <!-- 主管簽核決策區塊 -->
+          <div class="px-5 py-4 bg-gray-50 border-t border-gray-200" id="manager-decision-box">
+            <!-- 由 JS 根據是否輪到王大明簽核渲染 -->
+          </div>
+        </section>
+      </div>
+
+      <!-- 右側 4 欄：表單簽核明細 & 表單更動 Log -->
+      <div class="lg:col-span-4">
+        <section class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+          <div class="flex border-b border-gray-200 text-sm">
+            <button id="tab-btn-approval" onclick="switchTab('approval')" class="flex-1 py-3 text-center tab-active transition">
+              <i class="fa-solid fa-stamp mr-1"></i> 表單簽核明細
+            </button>
+            <button id="tab-btn-log" onclick="switchTab('log')" class="flex-1 py-3 text-center text-gray-500 hover:text-gray-700 transition">
+              <i class="fa-solid fa-clock-rotate-left mr-1"></i> 表單更動 Log
+            </button>
+          </div>
+
+          <!-- 簽核關卡與簽核明細 -->
+          <div id="panel-approval" class="p-5">
+            <div class="mb-3 flex justify-between items-center text-xs text-gray-500">
+              <span>明細編號：<strong id="panel-detail-id" class="font-mono text-gray-700"></strong></span>
+              <span id="panel-step-rule" class="text-gray-400"></span>
+            </div>
+            <div id="approval-steps-list" class="space-y-3">
+              <!-- 由 JS 渲染 -->
+            </div>
+          </div>
+
+          <!-- 表單更動 Log -->
+          <div id="panel-log" class="p-5 hidden">
+            <div id="audit-logs-list" class="space-y-3">
+              <!-- 由 JS 渲染 -->
+            </div>
+          </div>
+        </section>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // 模擬主單資料（延續建單後的序列：步驟1 TR -> 步驟2 SC -> 步驟3 RP）
+    const masterOrder = {
+      masterId: 'REQ-20261123-002',
+      creator: '林小美',
+      createdAt: '2026-11-23 09:30:15',
+      status: 3, // 0:待簽, 1:全部核准, 2:全部駁回, 3:部分核准
+      details: [
+        {
+          seq: 1,
+          detailId: 'TR-002-01',
+          type: 'TR',
+          typeName: '移倉表單明細',
+          status: 1, // 1: 已核准
+          currentLevel: '已完成',
+          canCurrentManagerSign: false,
+          remark: '先將總倉商品調撥至電商倉準備作業',
+          seqNote: '起點步驟：從 A01-總倉 移出至 E02-電商倉，提供後續步驟 2 進行狀況別調整。',
+          data: {
+            beforeWh: 'A01-總倉',
+            afterWh: 'E02-電商倉',
+            sku: 'PROD-2040',
+            lot: 'LOT-901',
+            bin: 'C-04-01',
+            qty: 200
+          },
+          approvals: [
+            { stepId: 1, order: 1, dept: '倉儲部', level: 5, role: '專員', func: '單人簽', approver: '張倉管', result: 1, time: '2026-11-23 09:42', comment: '庫存帳料相符，同意調撥' },
+            { stepId: 2, order: 2, dept: '倉儲部', level: 7, role: '課長', func: '單人簽', approver: '王大明', result: 1, time: '2026-11-23 10:05', comment: '核准移倉' }
+          ],
+          logs: [
+            { seq: 1, action: '新增', item: '序列第 1 步 (TR)', oldVal: '-', newVal: 'PROD-2040 (200) A01-總倉 ➔ E02-電商倉', user: '林小美', time: '2026-11-23 09:30' }
+          ]
+        },
+        {
+          seq: 2,
+          detailId: 'SC-002-02',
+          type: 'SC',
+          typeName: '狀況別表單明細',
+          status: 0, // 0: 待簽（目前輪到王大明簽核）
+          currentLevel: '關卡 2 (倉儲部 課長)',
+          canCurrentManagerSign: true,
+          remark: '移入電商倉後完成抽檢，將待驗品改為良品',
+          seqNote: '接續步驟 1：來源倉庫為 E02-電商倉（與步驟 1 改後倉庫一致），商品 PROD-2040 數量 200。',
+          data: {
+            wh: 'E02-電商倉',
+            sku: 'PROD-2040',
+            lot: 'LOT-901',
+            bin: 'C-04-01',
+            qty: 200,
+            beforeStatus: '待驗品',
+            afterStatus: '良品'
+          },
+          approvals: [
+            { stepId: 1, order: 1, dept: '品保部', level: 5, role: '專員', func: '單人簽', approver: '陳品保', result: 1, time: '2026-11-23 10:20', comment: '抽檢合格，可轉良品' },
+            { stepId: 2, order: 2, dept: '倉儲部', level: 7, role: '課長', func: '單人簽', approver: '王大明', result: 0, time: '-', comment: '' }
+          ],
+          logs: [
+            { seq: 1, action: '新增', item: '序列第 2 步 (SC)', oldVal: '-', newVal: 'PROD-2040 (200) 待驗品 ➔ 良品', user: '林小美', time: '2026-11-23 09:30' }
+          ]
+        },
+        {
+          seq: 3,
+          detailId: 'RP-002-03',
+          type: 'RP',
+          typeName: '改包裝表單明細',
+          status: 0, // 0: 待簽
+          currentLevel: '關卡 1 (生管部 專員)',
+          canCurrentManagerSign: false, // 非目前登入主管權限關卡
+          remark: '配合檔期將單包改為三入禮盒包裝',
+          seqNote: '接續步驟 2：於狀況轉為良品後進行包裝轉換作業。',
+          data: {
+            beforeSku: 'PROD-3001', beforeName: '經典濾掛單包', beforeSpec: '10g/包', beforeStatus: '良品',
+            qty: 300,
+            afterSku: 'PKG-3001-3P', afterName: '經典濾掛3入禮盒', afterSpec: '30g/盒', afterStatus: '良品',
+            startDate: '2026-11-25', endDate: '2026-11-27', workDays: 3, unitCost: 12.5
+          },
+          approvals: [
+            { stepId: 1, order: 1, dept: '生管部', level: 5, role: '專員', func: '會簽', approver: '李生管', result: 0, time: '-', comment: '' },
+            { stepId: 2, order: 2, dept: '財會部', level: 7, role: '課長', func: '單人簽', approver: '趙會計', result: 0, time: '-', comment: '' }
+          ],
+          logs: [
+            { seq: 1, action: '新增', item: '序列第 3 步 (RP)', oldVal: '-', newVal: 'PROD-3001 ➔ PKG-3001-3P (300)', user: '林小美', time: '2026-11-23 09:30' }
+          ]
+        }
+      ]
+    };
+
+    // 預設選中目前待王大明簽核的「步驟 2 (SC-002-02)」
+    let activeDetailId = 'SC-002-02';
+
+    const statusBadge = {
+      0: { text: '0: 待簽', cls: 'bg-amber-100 text-amber-800', icon: 'fa-hourglass-half' },
+      1: { text: '1: 核准', cls: 'bg-emerald-100 text-emerald-800', icon: 'fa-circle-check' },
+      2: { text: '2: 駁回', cls: 'bg-rose-100 text-rose-800', icon: 'fa-circle-xmark' },
+      3: { text: '3: 部分核准', cls: 'bg-blue-100 text-blue-800', icon: 'fa-circle-half-stroke' }
+    };
+
+    const typeStyle = {
+      TR: { badge: 'bg-teal-600 text-white', nodeBg: 'border-teal-200 bg-teal-50/40' },
+      SC: { badge: 'bg-indigo-600 text-white', nodeBg: 'border-indigo-200 bg-indigo-50/40' },
+      RP: { badge: 'bg-purple-600 text-white', nodeBg: 'border-purple-200 bg-purple-50/40' }
+    };
+
+    function updateMasterStatus() {
+      const statuses = masterOrder.details.map(d => d.status);
+      const allApproved = statuses.every(s => s === 1);
+      const anyRejected = statuses.some(s => s === 2);
+      const anyApproved = statuses.some(s => s === 1);
+
+      if (allApproved) masterOrder.status = 1;
+      else if (anyRejected) masterOrder.status = 2;
+      else if (anyApproved) masterOrder.status = 3;
+      else masterOrder.status = 0;
+
+      const st = statusBadge[masterOrder.status];
+      const badgeEl = document.getElementById('master-status-badge');
+      badgeEl.className = `px-3 py-1 rounded-full text-xs font-semibold ${st.cls}`;
+      badgeEl.innerHTML = `<i class="fa-solid ${st.icon} mr-1"></i> ${st.text}`;
+
+      const pendingMine = masterOrder.details.filter(d => d.canCurrentManagerSign && d.status === 0).length;
+      document.getElementById('my-pending-count').textContent = `${pendingMine} 筆`;
+    }
+
+    function renderSequenceNodes() {
+      const bar = document.getElementById('sequence-nodes-bar');
+      bar.innerHTML = masterOrder.details.map((d, idx) => {
+        const isSelected = d.detailId === activeDetailId;
+        const st = statusBadge[d.status];
+        const ts = typeStyle[d.type];
+        const arrow = idx < masterOrder.details.length - 1
+          ? `<div class="text-blue-500 px-1 shrink-0"><i class="fa-solid fa-arrow-right-long text-lg"></i></div>`
+          : '';
+
+        const needMySignTag = (d.canCurrentManagerSign && d.status === 0)
+          ? `<span class="text-[10px] font-bold bg-amber-500 text-white px-1.5 py-0.5 rounded animate-pulse">待我簽核</span>`
+          : '';
+
+        return `
+          <div onclick="selectDetail('${d.detailId}')"
+               class="cursor-pointer rounded-xl p-3.5 min-w-[235px] shrink-0 border transition-all ${ts.nodeBg} ${isSelected ? 'ring-2 ring-blue-600 border-blue-600 shadow-sm' : 'hover:border-blue-400'}">
+            <div class="flex justify-between items-center mb-1.5">
+              <div class="flex items-center space-x-1.5">
+                <span class="text-xs font-extrabold text-slate-700">步驟 ${d.seq}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded ${ts.badge}">${d.type}</span>
+                ${needMySignTag}
+              </div>
+              <span class="text-[11px] px-2 py-0.5 rounded-full font-semibold ${st.cls}">
+                <i class="fa-solid ${st.icon} mr-1"></i>${st.text}
+              </span>
+            </div>
+            <div class="text-xs font-bold text-gray-900">${d.detailId} · ${d.typeName}</div>
+            <div class="text-[11px] text-gray-500 mt-1 flex justify-between items-center">
+              <span class="truncate">關卡：${d.currentLevel}</span>
+              <span class="text-blue-600 font-semibold shrink-0 ml-1">${isSelected ? '檢視中 ●' : '檢視 →'}</span>
+            </div>
+          </div>
+          ${arrow}
+        `;
+      }).join('');
+    }
+
+    function renderDetailView() {
+      const d = masterOrder.details.find(item => item.detailId === activeDetailId);
+      const st = statusBadge[d.status];
+      const ts = typeStyle[d.type];
+
+      document.getElementById('detail-step-pill').textContent = `步驟 ${d.seq}`;
+      document.getElementById('detail-type-badge').textContent = d.type;
+      document.getElementById('detail-type-badge').className = `px-2 py-0.5 text-xs font-bold rounded ${ts.badge}`;
+      document.getElementById('detail-title').textContent = `${d.typeName} (${d.detailId})`;
+
+      const statusPill = document.getElementById('detail-status-pill');
+      statusPill.className = `px-2.5 py-1 rounded-full text-xs font-semibold ${st.cls}`;
+      statusPill.innerHTML = `<i class="fa-solid ${st.icon} mr-1"></i> ${st.text}`;
+
+      document.getElementById('sequence-context-banner').innerHTML = `
+        <i class="fa-solid fa-diagram-project text-blue-500 mr-2 shrink-0"></i>
+        <span><strong>序列關聯說明：</strong>${d.seqNote}</span>
+      `;
+      document.getElementById('detail-remark').textContent = d.remark || '無';
+
+      // 子單內容渲染
+      const body = document.getElementById('detail-content-body');
+      if (d.type === 'TR') {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-11 gap-3 items-center bg-teal-50/30 p-4 rounded-xl border border-teal-100">
+            <div class="md:col-span-5 bg-white p-3 rounded-lg border border-gray-200">
+              <div class="text-[11px] font-bold text-gray-400 uppercase">改前倉庫</div>
+              <div class="text-base font-bold text-gray-800 mt-0.5">${d.data.beforeWh}</div>
+              <div class="text-xs text-gray-500 mt-1">儲位：${d.data.bin}</div>
+            </div>
+            <div class="md:col-span-1 text-center text-teal-600">
+              <i class="fa-solid fa-angles-right text-xl"></i>
+            </div>
+            <div class="md:col-span-5 bg-teal-50 p-3 rounded-lg border border-teal-300">
+              <div class="text-[11px] font-bold text-teal-700 uppercase">改後倉庫</div>
+              <div class="text-base font-bold text-teal-950 mt-0.5">${d.data.afterWh}</div>
+              <div class="text-xs text-teal-700 mt-1">移倉數量：<strong>${d.data.qty}</strong></div>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-6 text-xs text-gray-600 px-1">
+            <span>商品編號：<strong class="text-gray-900">${d.data.sku}</strong></span>
+            <span>批號：<strong class="text-gray-900">${d.data.lot}</strong></span>
+            <span>移倉數量：<strong class="text-gray-900">${d.data.qty}</strong></span>
+          </div>
+        `;
+      } else if (d.type === 'SC') {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-11 gap-3 items-center bg-indigo-50/30 p-4 rounded-xl border border-indigo-100">
+            <div class="md:col-span-5 bg-white p-3 rounded-lg border border-gray-200">
+              <div class="text-[11px] font-bold text-gray-400 uppercase">改前狀況別</div>
+              <div class="text-base font-bold text-gray-800 mt-0.5">${d.data.beforeStatus}</div>
+              <div class="text-xs text-gray-500 mt-1">來源倉庫：${d.data.wh} (${d.data.bin})</div>
+            </div>
+            <div class="md:col-span-1 text-center text-indigo-600">
+              <i class="fa-solid fa-angles-right text-xl"></i>
+            </div>
+            <div class="md:col-span-5 bg-indigo-50 p-3 rounded-lg border border-indigo-300">
+              <div class="text-[11px] font-bold text-indigo-700 uppercase">改後狀況別</div>
+              <div class="text-base font-bold text-indigo-950 mt-0.5">${d.data.afterStatus}</div>
+              <div class="text-xs text-indigo-700 mt-1">異動數量：<strong>${d.data.qty}</strong></div>
+            </div>
+          </div>
+          <div class="mt-3 flex flex-wrap gap-6 text-xs text-gray-600 px-1">
+            <span>商品編號：<strong class="text-gray-900">${d.data.sku}</strong></span>
+            <span>批號：<strong class="text-gray-900">${d.data.lot}</strong></span>
+            <span>數量：<strong class="text-gray-900">${d.data.qty}</strong></span>
+          </div>
+        `;
+      } else if (d.type === 'RP') {
+        body.innerHTML = `
+          <div class="bg-purple-50/30 p-4 rounded-xl border border-purple-100 space-y-3">
+            <div class="flex flex-wrap justify-between text-xs text-gray-600 border-b border-purple-100 pb-2">
+              <span>預計工期：<strong>${d.data.startDate} ~ ${d.data.endDate}</strong> (${d.data.workDays} 工作天)</span>
+              <span>改包裝成本單價：<strong>$${d.data.unitCost}</strong> (總計: $${d.data.qty * d.data.unitCost})</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-11 gap-3 items-center">
+              <div class="md:col-span-5 bg-white p-3 rounded-lg border border-gray-200">
+                <div class="text-[11px] font-bold text-gray-400 uppercase">改前商品</div>
+                <div class="font-bold text-gray-800">${d.data.beforeSku} - ${d.data.beforeName}</div>
+                <div class="text-xs text-gray-500 mt-1">規格：${d.data.beforeSpec} | 狀況：${d.data.beforeStatus}</div>
+              </div>
+              <div class="md:col-span-1 text-center">
+                <div class="text-[11px] text-gray-400">數量</div>
+                <div class="font-bold text-purple-700">${d.data.qty}</div>
+                <i class="fa-solid fa-angles-right text-purple-500"></i>
+              </div>
+              <div class="md:col-span-5 bg-purple-50 p-3 rounded-lg border border-purple-300">
+                <div class="text-[11px] font-bold text-purple-700 uppercase">改後商品</div>
+                <div class="font-bold text-purple-950">${d.data.afterSku} - ${d.data.afterName}</div>
+                <div class="text-xs text-purple-700 mt-1">規格：${d.data.afterSpec} | 狀況：${d.data.afterStatus}</div>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 主管簽核決策區
+      const decisionBox = document.getElementById('manager-decision-box');
+      if (d.status === 0 && d.canCurrentManagerSign) {
+        decisionBox.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+            <div class="flex-1">
+              <label class="block text-xs font-bold text-gray-700 mb-1">
+                <i class="fa-solid fa-pen-to-square text-blue-600 mr-1"></i> 主管簽核意見（王大明 · 倉儲部課長）
+              </label>
+              <input type="text" id="manager-comment-input" placeholder="輸入簽核意見或駁回原因（選填）..."
+                     class="w-full px-3 py-2 text-xs bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            </div>
+            <div class="flex space-x-2 shrink-0">
+              <button onclick="submitDecision(1)" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-500 shadow-sm transition">
+                <i class="fa-solid fa-check mr-1"></i> 核准此明細
+              </button>
+              <button onclick="submitDecision(2)" class="px-4 py-2 rounded-lg text-xs font-bold text-white bg-rose-600 hover:bg-rose-500 shadow-sm transition">
+                <i class="fa-solid fa-xmark mr-1"></i> 駁回
+              </button>
+            </div>
+          </div>
+        `;
+      } else if (d.status === 0 && !d.canCurrentManagerSign) {
+        decisionBox.innerHTML = `
+          <div class="flex items-center justify-between text-xs text-gray-500">
+            <span><i class="fa-solid fa-lock mr-1.5 text-gray-400"></i> 目前關卡為「<strong>${d.currentLevel}</strong>」，非您所屬簽核關卡（僅供檢視序列進度）。</span>
+          </div>
+        `;
+      } else {
+        decisionBox.innerHTML = `
+          <div class="flex items-center justify-between text-xs text-gray-600">
+            <span><i class="fa-solid fa-check-double mr-1.5 text-emerald-600"></i> 此明細已結案（<strong>${st.text}</strong>）。</span>
+          </div>
+        `;
+      }
+
+      renderRightPanel(d);
+    }
+
+    function renderRightPanel(d) {
+      document.getElementById('panel-detail-id').textContent = d.detailId;
+      document.getElementById('panel-step-rule').textContent = `共 ${d.approvals.length} 個簽核關卡`;
+
+      const appList = document.getElementById('approval-steps-list');
+      appList.innerHTML = d.approvals.map(app => {
+        const st = statusBadge[app.result];
+        return `
+          <div class="p-3 rounded-lg border border-gray-200 bg-gray-50/70 text-xs space-y-1">
+            <div class="flex justify-between items-center">
+              <span class="font-bold text-gray-800">關卡 ${app.order}：${app.dept} ${app.role}</span>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold ${st.cls}">${st.text}</span>
+            </div>
+            <div class="text-gray-600">簽核人員：<strong>${app.approver}</strong> <span class="text-gray-400">(層級 ${app.level} · ${app.func})</span></div>
+            <div class="text-[11px] text-gray-400">簽核時間：${app.time}</div>
+            ${app.comment ? `<div class="mt-1 pt-1 border-t border-gray-200 text-gray-700 bg-white px-2 py-1 rounded">意見：${app.comment}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const logList = document.getElementById('audit-logs-list');
+      logList.innerHTML = d.logs.map(log => `
+        <div class="p-3 rounded-lg border border-gray-200 bg-gray-50/70 text-xs space-y-1">
+          <div class="flex justify-between">
+            <span class="font-bold text-gray-800">[${log.action}] ${log.item}</span>
+            <span class="text-[11px] text-gray-400">${log.time}</span>
+          </div>
+          <div class="text-gray-600 break-all">${log.newVal}</div>
+          <div class="text-[11px] text-gray-400">更動人員：${log.user}</div>
+        </div>
+      `).join('');
+    }
+
+    function submitDecision(resultCode) {
+      const d = masterOrder.details.find(item => item.detailId === activeDetailId);
+      const comment = document.getElementById('manager-comment-input')?.value.trim() || (resultCode === 1 ? '課長核准' : '課長駁回');
+      const nowTime = new Date().toTimeString().slice(0, 8);
+
+      const step = d.approvals.find(a => a.approver === '王大明');
+      if (step) {
+        step.result = resultCode;
+        step.time = `2026-11-23 ${nowTime}`;
+        step.comment = comment;
+      }
+
+      d.status = resultCode;
+      d.currentLevel = resultCode === 1 ? '已完成核准' : '已駁回退件';
+      d.canCurrentManagerSign = false;
+
+      d.logs.unshift({
+        seq: d.logs.length + 1,
+        action: '簽核',
+        item: resultCode === 1 ? '核准明細' : '駁回明細',
+        oldVal: '0: 待簽',
+        newVal: `${resultCode === 1 ? '1: 核准' : '2: 駁回'}（${comment}）`,
+        user: '王大明',
+        time: `2026-11-23 ${nowTime.slice(0, 5)}`
+      });
+
+      updateMasterStatus();
+      renderSequenceNodes();
+      renderDetailView();
+    }
+
+    function selectDetail(detailId) {
+      activeDetailId = detailId;
+      renderSequenceNodes();
+      renderDetailView();
+    }
+
+    function switchTab(tab) {
+      const btnApp = document.getElementById('tab-btn-approval');
+      const btnLog = document.getElementById('tab-btn-log');
+      const panelApp = document.getElementById('panel-approval');
+      const panelLog = document.getElementById('panel-log');
+
+      if (tab === 'approval') {
+        btnApp.classList.add('tab-active');
+        btnApp.classList.remove('text-gray-500');
+        btnLog.classList.remove('tab-active');
+        btnLog.classList.add('text-gray-500');
+        panelApp.classList.remove('hidden');
+        panelLog.classList.add('hidden');
+      } else {
+        btnLog.classList.add('tab-active');
+        btnLog.classList.remove('text-gray-500');
+        btnApp.classList.remove('tab-active');
+        btnApp.classList.add('text-gray-500');
+        panelLog.classList.remove('hidden');
+        panelApp.classList.add('hidden');
+      }
+    }
+
+    // 初始化
+    updateMasterStatus();
+    renderSequenceNodes();
+    renderDetailView();
+  </script>
+</body>
+</html>

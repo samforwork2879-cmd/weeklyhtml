@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>單據建立與檢視原型（SC / TR / RP）</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --border: #d9dfe7;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --danger-hover: #b91c1c;
+      --success-bg: #dcfce7;
+      --success-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --info-bg: #dbeafe;
+      --info-text: #1e40af;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: var(--card);
+      padding: 16px 20px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 20px;
+    }
+
+    .topbar h1 {
+      margin: 0;
+      font-size: 20px;
+    }
+
+    .mode-switch {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 8px 14px;
+      font-size: 14px;
+      cursor: pointer;
+      font-weight: 500;
+      transition: 0.15s ease;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+
+    .btn-outline {
+      background: #fff;
+      color: var(--text);
+      border-color: var(--border);
+    }
+    .btn-outline.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .btn-outline:hover:not(.active) {
+      background: #f9fafb;
+    }
+
+    .btn-danger {
+      background: #fff;
+      color: var(--danger);
+      border-color: #fecaca;
+    }
+    .btn-danger:hover {
+      background: #fef2f2;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      margin: 0 0 16px 0;
+      font-size: 16px;
+      font-weight: 600;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eef2f6;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .field label {
+      font-size: 13px;
+      font-weight: 500;
+      color: #374151;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 14px;
+      background: #fff;
+      color: var(--text);
+    }
+
+    .field input[readonly],
+    .field select:disabled,
+    .field textarea[readonly] {
+      background: #f8fafc;
+      color: #475569;
+    }
+
+    .detail-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 16px;
+      background: #fcfcfd;
+    }
+
+    .detail-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #f1f5f9;
+      padding: 10px 14px;
+      border-radius: 6px;
+      margin-bottom: 14px;
+    }
+
+    .sub-box {
+      margin-top: 14px;
+      padding-top: 14px;
+      border-top: 1px dashed var(--border);
+    }
+
+    .sub-box-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--primary);
+      margin-bottom: 12px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge-ok { background: var(--success-bg); color: var(--success-text); }
+    .badge-info { background: var(--info-bg); color: var(--info-text); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    .view-kv {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+
+    .kv-item {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+
+    .kv-label {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 3px;
+    }
+
+    .kv-val {
+      font-size: 14px;
+      font-weight: 600;
+      word-break: break-word;
+    }
+
+    .footer-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+
+    .hidden { display: none; }
+
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #111827;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 999;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 頂部模式切換 -->
+    <div class="topbar">
+      <div>
+        <h1>單據作業原型（建立 / 檢視）</h1>
+        <div style="font-size: 12px; color: var(--muted);">
+          對應主單標頭、主單明細、SC / TR / RP 子明細、簽核紀錄與異動紀錄
+        </div>
+      </div>
+      <div class="mode-switch">
+        <button id="btnModeCreate" class="btn btn-outline active" onclick="switchMode('create')">建立表單</button>
+        <button id="btnModeView" class="btn btn-outline" onclick="switchMode('view')">檢視表單</button>
+      </div>
+    </div>
+
+    <!-- ==================== 建立表單模式 ==================== -->
+    <div id="createSection">
+      <!-- 主單標頭 -->
+      <div class="card">
+        <div class="card-title">
+          <span>一、 主單標頭</span>
+          <span class="badge badge-warn" id="createHeaderStatusText">0:待審</span>
+        </div>
+        <div class="grid">
+          <div class="field">
+            <label>主單ID</label>
+            <input type="text" id="m_header_id" value="M20261124001" />
+          </div>
+          <div class="field">
+            <label>建立者</label>
+            <input type="text" id="m_creator" value="PM_Wang" />
+          </div>
+          <div class="field">
+            <label>建立時間</label>
+            <input type="datetime-local" id="m_created_at" />
+          </div>
+          <div class="field">
+            <label>主單狀態</label>
+            <select id="m_header_status">
+              <option value="0">0:待審</option>
+              <option value="1">1:核准</option>
+              <option value="2">2:駁回</option>
+              <option value="3">3:部分核准</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>ord編號</label>
+            <input type="text" id="m_ord_no" placeholder="轉入 ORD 後填入" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 主單明細與子表（SC / TR / RP） -->
+      <div class="card">
+        <div class="card-title">
+          <span>二、 主單明細（依明細序號順序執行）</span>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button class="btn btn-outline btn-sm" onclick="addDetailItem('SC')">+ 新增 SC（狀況別）</button>
+            <button class="btn btn-outline btn-sm" onclick="addDetailItem('TR')">+ 新增 TR（移倉）</button>
+            <button class="btn btn-outline btn-sm" onclick="addDetailItem('RP')">+ 新增 RP（改包裝）</button>
+          </div>
+        </div>
+        <div id="detailListContainer"></div>
+
+        <div class="footer-actions">
+          <button class="btn btn-outline" onclick="resetDemoData()">重設範例</button>
+          <button class="btn btn-primary" onclick="saveFormToDemo()">儲存並切換至檢視模式</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 檢視表單模式 ==================== -->
+    <div id="viewSection" class="hidden">
+      <!-- 檢視：主單標頭 -->
+      <div class="card">
+        <div class="card-title">
+          <span>一、 主單標頭（檢視）</span>
+          <span class="badge badge-info" id="v_status_badge">0:待審</span>
+        </div>
+        <div class="view-kv" id="v_header_kv"></div>
+      </div>
+
+      <!-- 檢視：主單明細與對應子明細 -->
+      <div class="card">
+        <div class="card-title">
+          <span>二、 主單明細與子表內容</span>
+        </div>
+        <div id="v_details_container"></div>
+      </div>
+
+      <!-- 檢視：表單簽核紀錄 -->
+      <div class="card">
+        <div class="card-title">
+          <span>三、 表單簽核紀錄</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>簽核紀錄ID</th>
+                <th>明細ID</th>
+                <th>簽核關卡</th>
+                <th>關卡順序</th>
+                <th>簽核人員</th>
+                <th>簽核結果</th>
+                <th>簽核時間</th>
+                <th>備註</th>
+              </tr>
+            </thead>
+            <tbody id="v_approval_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 檢視：表單異動紀錄 -->
+      <div class="card">
+        <div class="card-title">
+          <span>四、 表單異動紀錄</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>異動紀錄ID</th>
+                <th>明細ID</th>
+                <th>明細序號</th>
+                <th>異動欄位</th>
+                <th>原先內容</th>
+                <th>更改內容</th>
+                <th>更動人員</th>
+                <th>更動時間</th>
+              </tr>
+            </thead>
+            <tbody id="v_changelog_tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATUS_MAP = {
+      0: '0:待審',
+      1: '1:核准',
+      2: '2:駁回',
+      3: '3:部分核准'
+    };
+
+    const DOC_TYPE_LABEL = {
+      SC: 'SC - 狀況別調整',
+      TR: 'TR - 移倉',
+      RP: 'RP - 改包裝'
+    };
+
+    let state = {
+      header: {
+        mainId: 'M20261124001',
+        creator: 'PM_Wang',
+        createdAt: '2026-11-24T10:00',
+        status: 0,
+        ordNo: ''
+      },
+      details: [
+        {
+          seq: 1,
+          detailId: 'D20261124001-01',
+          docType: 'SC',
+          stageId: 101,
+          status: 0,
+          remark: '第一關先處理狀況別',
+          sub: {
+            scId: 'SC20261124001',
+            scSeq: 1,
+            fromWarehouse: 'WH01',
+            sku: 'SKU-A001',
+            lot: 'LOT202611',
+            bin: 'A-01-02',
+            qty: 50,
+            beforeStatus: 'A01',
+            afterStatus: 'A92',
+            remark: ''
+          }
+        },
+        {
+          seq: 2,
+          detailId: 'D20261124001-02',
+          docType: 'TR',
+          stageId: 102,
+          status: 0,
+          remark: '第二關移倉',
+          sub: {
+            trId: 'TR20261124001',
+            trSeq: 1,
+            beforeWarehouse: 'WH01',
+            afterWarehouse: 'WH02',
+            sku: 'SKU-A001',
+            lot: 'LOT202611',
+            bin: 'A-01-02',
+            qty: 30,
+            etaDate: '2026-11-26T18:00',
+            transferOrderNo: '',
+            remark: ''
+          }
+        }
+      ],
+      approvals: [
+        {
+          approvalId: 'AP0001',
+          detailId: 'D20261124001-01',
+          stageId: 101,
+          stageOrder: 1,
+          approver: 'Mgr_Chen',
+          result: 0,
+          signedAt: '2026-11-24 10:30:00',
+          remark: '等待主管簽核'
+        }
+      ],
+      changeLogs: [
+        {
+          logId: 'LG0001',
+          detailId: 'D20261124001-01',
+          seq: 1,
+          fieldName: '數量',
+          oldValue: '40',
+          newValue: '50',
+          changedBy: 'PM_Wang',
+          changedAt: '2026-11-24 10:15:00'
+        }
+      ]
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 2200);
+    }
+
+    function switchMode(mode) {
+      const isCreate = mode === 'create';
+      document.getElementById('createSection').classList.toggle('hidden', !isCreate);
+      document.getElementById('viewSection').classList.toggle('hidden', isCreate);
+      document.getElementById('btnModeCreate').classList.toggle('active', isCreate);
+      document.getElementById('btnModeView').classList.toggle('active', !isCreate);
+
+      if (isCreate) {
+        renderCreateForm();
+      } else {
+        syncFormToState(false);
+        renderViewForm();
+      }
+    }
+
+    function createDefaultSub(docType, index) {
+      const tag = String(index).padStart(2, '0');
+      if (docType === 'SC') {
+        return {
+          scId: `SC${Date.now().toString().slice(-6)}${tag}`,
+          scSeq: 1,
+          fromWarehouse: 'WH01',
+          sku: '',
+          lot: '',
+          bin: '',
+          qty: 1,
+          beforeStatus: '',
+          afterStatus: '',
+          remark: ''
+        };
+      }
+      if (docType === 'TR') {
+        return {
+          trId: `TR${Date.now().toString().slice(-6)}${tag}`,
+          trSeq: 1,
+          beforeWarehouse: 'WH01',
+          afterWarehouse: 'WH02',
+          sku: '',
+          lot: '',
+          bin: '',
+          qty: 1,
+          etaDate: '',
+          transferOrderNo: '',
+          remark: ''
+        };
+      }
+      return {
+        rpId: `RP${Date.now().toString().slice(-6)}${tag}`,
+        rpSeq: 1,
+        beforeSku: '',
+        beforeSkuName: '',
+        changeQty: 1,
+        beforeSpec: '',
+        beforeStatus: '',
+        afterSku: '',
+        afterSkuName: '',
+        afterSpec: '',
+        afterStatus: '',
+        startDate: '',
+        endDate: '',
+        workDays: 1,
+        unitCost: 0,
+        remark: ''
+      };
+    }
+
+    function addDetailItem(docType) {
+      syncFormToState(false);
+      const nextSeq = state.details.length + 1;
+      const mainId = document.getElementById('m_header_id').value || state.header.mainId;
+      state.details.push({
+        seq: nextSeq,
+        detailId: `${mainId}-${String(nextSeq).padStart(2, '0')}`,
+        docType,
+        stageId: 100 + nextSeq,
+        status: 0,
+        remark: '',
+        sub: createDefaultSub(docType, nextSeq)
+      });
+      renderCreateDetails();
+    }
+
+    function removeDetailItem(idx) {
+      syncFormToState(false);
+      state.details.splice(idx, 1);
+      state.details.forEach((d, i) => {
+        d.seq = i + 1;
+      });
+      renderCreateDetails();
+    }
+
+    function changeDetailDocType(idx, newType) {
+      syncFormToState(false);
+      state.details[idx].docType = newType;
+      state.details[idx].sub = createDefaultSub(newType, idx + 1);
+      renderCreateDetails();
+    }
+
+    function renderCreateForm() {
+      document.getElementById('m_header_id').value = state.header.mainId;
+      document.getElementById('m_creator').value = state.header.creator;
+      document.getElementById('m_created_at').value = state.header.createdAt;
+      document.getElementById('m_header_status').value = String(state.header.status);
+      document.getElementById('m_ord_no').value = state.header.ordNo;
+      document.getElementById('createHeaderStatusText').textContent = STATUS_MAP[state.header.status] || '0:待審';
+      renderCreateDetails();
+    }
+
+    function renderSubFields(item, idx) {
+      const s = item.sub;
+      if (item.docType === 'SC') {
+        return `
+          <div class="sub-box">
+            <div class="sub-box-title">狀況別表單明細（SC）</div>
+            <div class="grid">
+              <div class="field"><label>狀況別單ID</label><input type="text" data-sub="scId" data-idx="${idx}" value="${s.scId || ''}"></div>
+              <div class="field"><label>狀況別明細序號</label><input type="number" data-sub="scSeq" data-idx="${idx}" value="${s.scSeq ?? 1}"></div>
+              <div class="field"><label>來源倉庫</label><input type="text" data-sub="fromWarehouse" data-idx="${idx}" value="${s.fromWarehouse || ''}"></div>
+              <div class="field"><label>商品</label><input type="text" data-sub="sku" data-idx="${idx}" value="${s.sku || ''}"></div>
+              <div class="field"><label>批號</label><input type="text" data-sub="lot" data-idx="${idx}" value="${s.lot || ''}"></div>
+              <div class="field"><label>儲位</label><input type="text" data-sub="bin" data-idx="${idx}" value="${s.bin || ''}"></div>
+              <div class="field"><label>數量</label><input type="number" data-sub="qty" data-idx="${idx}" value="${s.qty ?? 0}"></div>
+              <div class="field"><label>改前狀況別</label><input type="text" data-sub="beforeStatus" data-idx="${idx}" value="${s.beforeStatus || ''}"></div>
+              <div class="field"><label>改後狀況別</label><input type="text" data-sub="afterStatus" data-idx="${idx}" value="${s.afterStatus || ''}"></div>
+              <div class="field"><label>備註</label><input type="text" data-sub="remark" data-idx="${idx}" value="${s.remark || ''}"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (item.docType === 'TR') {
+        return `
+          <div class="sub-box">
+            <div class="sub-box-title">移倉表單明細（TR）</div>
+            <div class="grid">
+              <div class="field"><label>移倉單ID</label><input type="text" data-sub="trId" data-idx="${idx}" value="${s.trId || ''}"></div>
+              <div class="field"><label>移倉單明細序號</label><input type="number" data-sub="trSeq" data-idx="${idx}" value="${s.trSeq ?? 1}"></div>
+              <div class="field"><label>改前倉庫</label><input type="text" data-sub="beforeWarehouse" data-idx="${idx}" value="${s.beforeWarehouse || ''}"></div>
+              <div class="field"><label>改後倉庫</label><input type="text" data-sub="afterWarehouse" data-idx="${idx}" value="${s.afterWarehouse || ''}"></div>
+              <div class="field"><label>商品</label><input type="text" data-sub="sku" data-idx="${idx}" value="${s.sku || ''}"></div>
+              <div class="field"><label>批號</label><input type="text" data-sub="lot" data-idx="${idx}" value="${s.lot || ''}"></div>
+              <div class="field"><label>儲位</label><input type="text" data-sub="bin" data-idx="${idx}" value="${s.bin || ''}"></div>
+              <div class="field"><label>數量</label><input type="number" data-sub="qty" data-idx="${idx}" value="${s.qty ?? 0}"></div>
+              <div class="field"><label>預計到貨日</label><input type="datetime-local" data-sub="etaDate" data-idx="${idx}" value="${s.etaDate || ''}"></div>
+              <div class="field"><label>調撥單號</label><input type="text" data-sub="transferOrderNo" data-idx="${idx}" value="${s.transferOrderNo || ''}"></div>
+              <div class="field"><label>備註</label><input type="text" data-sub="remark" data-idx="${idx}" value="${s.remark || ''}"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sub-box">
+          <div class="sub-box-title">改包裝表單明細（RP）</div>
+          <div class="grid">
+            <div class="field"><label>改包裝單ID</label><input type="text" data-sub="rpId" data-idx="${idx}" value="${s.rpId || ''}"></div>
+            <div class="field"><label>改包裝明細序號</label><input type="number" data-sub="rpSeq" data-idx="${idx}" value="${s.rpSeq ?? 1}"></div>
+            <div class="field"><label>改前商品</label><input type="text" data-sub="beforeSku" data-idx="${idx}" value="${s.beforeSku || ''}"></div>
+            <div class="field"><label>改前商品名稱</label><input type="text" data-sub="beforeSkuName" data-idx="${idx}" value="${s.beforeSkuName || ''}"></div>
+            <div class="field"><label>更改數量</label><input type="number" data-sub="changeQty" data-idx="${idx}" value="${s.changeQty ?? 0}"></div>
+            <div class="field"><label>改前商品規格</label><input type="text" data-sub="beforeSpec" data-idx="${idx}" value="${s.beforeSpec || ''}"></div>
+            <div class="field"><label>改前狀況別</label><input type="text" data-sub="beforeStatus" data-idx="${idx}" value="${s.beforeStatus || ''}"></div>
+            <div class="field"><label>改後商品</label><input type="text" data-sub="afterSku" data-idx="${idx}" value="${s.afterSku || ''}"></div>
+            <div class="field"><label>改後商品名稱</label><input type="text" data-sub="afterSkuName" data-idx="${idx}" value="${s.afterSkuName || ''}"></div>
+            <div class="field"><label>改後商品規格</label><input type="text" data-sub="afterSpec" data-idx="${idx}" value="${s.afterSpec || ''}"></div>
+            <div class="field"><label>改後狀況別</label><input type="text" data-sub="afterStatus" data-idx="${idx}" value="${s.afterStatus || ''}"></div>
+            <div class="field"><label>預訂開始日</label><input type="datetime-local" data-sub="startDate" data-idx="${idx}" value="${s.startDate || ''}"></div>
+            <div class="field"><label>預訂完成日</label><input type="datetime-local" data-sub="endDate" data-idx="${idx}" value="${s.endDate || ''}"></div>
+            <div class="field"><label>工作天數</label><input type="number" data-sub="workDays" data-idx="${idx}" value="${s.workDays ?? 0}"></div>
+            <div class="field"><label>改包裝成本單價</label><input type="number" step="0.01" data-sub="unitCost" data-idx="${idx}" value="${s.unitCost ?? 0}"></div>
+            <div class="field"><label>備註</label><input type="text" data-sub="remark" data-idx="${idx}" value="${s.remark || ''}"></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderCreateDetails() {
+      const container = document.getElementById('detailListContainer');
+      if (!state.details.length) {
+        container.innerHTML = `<div style="color:var(--muted); padding:12px;">目前尚無明細，請點擊上方按鈕新增 SC / TR / RP。</div>`;
+        return;
+      }
+
+      container.innerHTML = state.details.map((item, idx) => `
+        <div class="detail-item">
+          <div class="detail-header">
+            <div>
+              <strong>明細序號 #${idx + 1}</strong>
+              <span class="badge badge-info" style="margin-left:8px;">${DOC_TYPE_LABEL[item.docType]}</span>
+            </div>
+            <button class="btn btn-danger btn-sm" onclick="removeDetailItem(${idx})">移除</button>
+          </div>
+          <div class="grid">
+            <div class="field">
+              <label>明細序號</label>
+              <input type="number" data-detail="seq" data-idx="${idx}" value="${idx + 1}" readonly>
+            </div>
+            <div class="field">
+              <label>明細ID</label>
+              <input type="text" data-detail="detailId" data-idx="${idx}" value="${item.detailId || ''}">
+            </div>
+            <div class="field">
+              <label>單據類型</label>
+              <select onchange="changeDetailDocType(${idx}, this.value)">
+                <option value="SC" ${item.docType === 'SC' ? 'selected' : ''}>SC（狀況別）</option>
+                <option value="TR" ${item.docType === 'TR' ? 'selected' : ''}>TR（移倉）</option>
+                <option value="RP" ${item.docType === 'RP' ? 'selected' : ''}>RP（改包裝）</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>簽核關卡</label>
+              <input type="number" data-detail="stageId" data-idx="${idx}" value="${item.stageId ?? ''}">
+            </div>
+            <div class="field">
+              <label>明細狀態</label>
+              <select data-detail="status" data-idx="${idx}">
+                <option value="0" ${item.status == 0 ? 'selected' : ''}>0:待審</option>
+                <option value="1" ${item.status == 1 ? 'selected' : ''}>1:核准</option>
+                <option value="2" ${item.status == 2 ? 'selected' : ''}>2:駁回</option>
+                <option value="3" ${item.status == 3 ? 'selected' : ''}>3:部分核准</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>備註</label>
+              <input type="text" data-detail="remark" data-idx="${idx}" value="${item.remark || ''}">
+            </div>
+          </div>
+          ${renderSubFields(item, idx)}
+        </div>
+      `).join('');
+    }
+
+    function syncFormToState(notify = true) {
+      state.header.mainId = document.getElementById('m_header_id').value.trim();
+      state.header.creator = document.getElementById('m_creator').value.trim();
+      state.header.createdAt = document.getElementById('m_created_at').value;
+      state.header.status = Number(document.getElementById('m_header_status').value);
+      state.header.ordNo = document.getElementById('m_ord_no').value.trim();
+
+      document.querySelectorAll('[data-detail]').forEach(el => {
+        const idx = Number(el.dataset.idx);
+        const key = el.dataset.detail;
+        if (!state.details[idx]) return;
+        state.details[idx][key] = el.type === 'number' || key === 'status' ? Number(el.value) : el.value;
+      });
+
+      document.querySelectorAll('[data-sub]').forEach(el => {
+        const idx = Number(el.dataset.idx);
+        const key = el.dataset.sub;
+        if (!state.details[idx]) return;
+        state.details[idx].sub[key] = el.type === 'number' ? Number(el.value) : el.value;
+      });
+
+      if (notify) showToast('已暫存表單資料');
+    }
+
+    function saveFormToDemo() {
+      syncFormToState(false);
+      showToast('已儲存表單資料，切換至檢視模式');
+      switchMode('view');
+    }
+
+    function resetDemoData() {
+      location.reload();
+    }
+
+    function renderSubView(item) {
+      const s = item.sub;
+      if (item.docType === 'SC') {
+        return `
+          <div class="sub-box">
+            <div class="sub-box-title">狀況別表單明細（SC）</div>
+            <div class="view-kv">
+              <div class="kv-item"><div class="kv-label">狀況別單ID</div><div class="kv-val">${s.scId || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">狀況別明細序號</div><div class="kv-val">${s.scSeq ?? '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">來源倉庫</div><div class="kv-val">${s.fromWarehouse || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">商品</div><div class="kv-val">${s.sku || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">批號</div><div class="kv-val">${s.lot || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">儲位</div><div class="kv-val">${s.bin || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">數量</div><div class="kv-val">${s.qty ?? '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">改前狀況別</div><div class="kv-val">${s.beforeStatus || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">改後狀況別</div><div class="kv-val">${s.afterStatus || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">備註</div><div class="kv-val">${s.remark || '-'}</div></div>
+            </div>
+          </div>
+        `;
+      }
+
+      if (item.docType === 'TR') {
+        return `
+          <div class="sub-box">
+            <div class="sub-box-title">移倉表單明細（TR）</div>
+            <div class="view-kv">
+              <div class="kv-item"><div class="kv-label">移倉單ID</div><div class="kv-val">${s.trId || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">移倉單明細序號</div><div class="kv-val">${s.trSeq ?? '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">改前倉庫</div><div class="kv-val">${s.beforeWarehouse || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">改後倉庫</div><div class="kv-val">${s.afterWarehouse || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">商品</div><div class="kv-val">${s.sku || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">批號</div><div class="kv-val">${s.lot || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">儲位</div><div class="kv-val">${s.bin || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">數量</div><div class="kv-val">${s.qty ?? '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">預計到貨日</div><div class="kv-val">${s.etaDate || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">調撥單號</div><div class="kv-val">${s.transferOrderNo || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">備註</div><div class="kv-val">${s.remark || '-'}</div></div>
+            </div>
+          </div>
+        `;
+      }
+
+      return `
+        <div class="sub-box">
+          <div class="sub-box-title">改包裝表單明細（RP）</div>
+          <div class="view-kv">
+            <div class="kv-item"><div class="kv-label">改包裝單ID</div><div class="kv-val">${s.rpId || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改包裝明細序號</div><div class="kv-val">${s.rpSeq ?? '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改前商品</div><div class="kv-val">${s.beforeSku || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改前商品名稱</div><div class="kv-val">${s.beforeSkuName || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">更改數量</div><div class="kv-val">${s.changeQty ?? '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改前商品規格</div><div class="kv-val">${s.beforeSpec || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改前狀況別</div><div class="kv-val">${s.beforeStatus || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改後商品</div><div class="kv-val">${s.afterSku || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改後商品名稱</div><div class="kv-val">${s.afterSkuName || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改後商品規格</div><div class="kv-val">${s.afterSpec || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改後狀況別</div><div class="kv-val">${s.afterStatus || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">預訂開始日</div><div class="kv-val">${s.startDate || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">預訂完成日</div><div class="kv-val">${s.endDate || '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">工作天數</div><div class="kv-val">${s.workDays ?? '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">改包裝成本單價</div><div class="kv-val">${s.unitCost ?? '-'}</div></div>
+            <div class="kv-item"><div class="kv-label">備註</div><div class="kv-val">${s.remark || '-'}</div></div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderViewForm() {
+      const h = state.header;
+      document.getElementById('v_status_badge').textContent = STATUS_MAP[h.status] || h.status;
+      document.getElementById('v_header_kv').innerHTML = `
+        <div class="kv-item"><div class="kv-label">主單ID</div><div class="kv-val">${h.mainId || '-'}</div></div>
+        <div class="kv-item"><div class="kv-label">建立者</div><div class="kv-val">${h.creator || '-'}</div></div>
+        <div class="kv-item"><div class="kv-label">建立時間</div><div class="kv-val">${h.createdAt || '-'}</div></div>
+        <div class="kv-item"><div class="kv-label">主單狀態</div><div class="kv-val">${STATUS_MAP[h.status] ?? h.status}</div></div>
+        <div class="kv-item"><div class="kv-label">ord編號</div><div class="kv-val">${h.ordNo || '尚未轉入 ORD'}</div></div>
+      `;
+
+      const detailsEl = document.getElementById('v_details_container');
+      detailsEl.innerHTML = state.details.length
+        ? state.details.map((item, idx) => `
+          <div class="detail-item">
+            <div class="detail-header">
+              <div>
+                <strong>明細序號 #${idx + 1}（${item.detailId || '-'}）</strong>
+                <span class="badge badge-info" style="margin-left:8px;">${DOC_TYPE_LABEL[item.docType]}</span>
+              </div>
+              <span class="badge badge-warn">${STATUS_MAP[item.status] ?? item.status}</span>
+            </div>
+            <div class="view-kv">
+              <div class="kv-item"><div class="kv-label">明細序號</div><div class="kv-val">${idx + 1}</div></div>
+              <div class="kv-item"><div class="kv-label">明細ID</div><div class="kv-val">${item.detailId || '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">單據類型</div><div class="kv-val">${item.docType}</div></div>
+              <div class="kv-item"><div class="kv-label">簽核關卡</div><div class="kv-val">${item.stageId ?? '-'}</div></div>
+              <div class="kv-item"><div class="kv-label">明細狀態</div><div class="kv-val">${STATUS_MAP[item.status] ?? item.status}</div></div>
+              <div class="kv-item"><div class="kv-label">備註</div><div class="kv-val">${item.remark || '-'}</div></div>
+            </div>
+            ${renderSubView(item)}
+          </div>
+        `).join('')
+        : `<div style="color:var(--muted);">無明細資料</div>`;
+
+      document.getElementById('v_approval_tbody').innerHTML = state.approvals.map(a => `
+        <tr>
+          <td>${a.approvalId}</td>
+          <td>${a.detailId}</td>
+          <td>${a.stageId}</td>
+          <td>${a.stageOrder}</td>
+          <td>${a.approver}</td>
+          <td>${STATUS_MAP[a.result] ?? a.result}</td>
+          <td>${a.signedAt}</td>
+          <td>${a.remark || '-'}</td>
+        </tr>
+      `).join('');
+
+      document.getElementById('v_changelog_tbody').innerHTML = state.changeLogs.map(c => `
+        <tr>
+          <td>${c.logId}</td>
+          <td>${c.detailId}</td>
+          <td>${c.seq}</td>
+          <td>${c.fieldName}</td>
+          <td>${c.oldValue}</td>
+          <td>${c.newValue}</td>
+          <td>${c.changedBy}</td>
+          <td>${c.changedAt}</td>
+        </tr>
+      `).join('');
+    }
+
+    renderCreateForm();
+  </script>
+</body>
+</html>

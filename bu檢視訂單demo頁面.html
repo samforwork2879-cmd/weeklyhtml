@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BU優化 - 主單明細檢視與主管簽核作業 (三欄直立關卡版)</title>
+  <!-- 引入 Bootstrap 5 CSS -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      background-color: #f1f5f9;
+      color: #1e293b;
+    }
+
+    .master-card {
+      border-top: 4px solid #0d6efd !important;
+    }
+
+    .workflow-card {
+      border-top: 4px solid #6366f1 !important;
+    }
+
+    @media (min-width: 1200px) {
+      .sticky-col {
+        position: sticky;
+        top: 1.25rem;
+        z-index: 10;
+      }
+    }
+
+    .detail-header-item {
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .detail-header-item:hover {
+      background-color: #f8fafc;
+    }
+    .detail-header-item.active-item {
+      background-color: #eff6ff !important;
+      border-left: 4px solid #0d6efd !important;
+    }
+
+    .active-detail-card.is-pending {
+      border-top: 4px solid #f59e0b !important;
+    }
+    .active-detail-card.is-approved {
+      border-top: 4px solid #198754 !important;
+    }
+    .active-detail-card.is-rejected {
+      border-top: 4px solid #dc3545 !important;
+    }
+
+    .seq-circle {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background-color: #0d6efd;
+      color: #fff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* 右側直立式審核關卡進度 (Vertical Stepper) */
+    .v-stepper {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .v-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      position: relative;
+      padding-bottom: 22px;
+    }
+
+    .v-step:last-child {
+      padding-bottom: 0;
+    }
+
+    .v-step:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 32px;
+      width: 2px;
+      height: calc(100% - 32px);
+      background-color: #cbd5e1;
+      z-index: 1;
+    }
+
+    .v-step.done:not(:last-child)::before {
+      background-color: #198754;
+    }
+
+    .v-step-dot {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background-color: #e2e8f0;
+      color: #475569;
+      font-size: 0.85rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      z-index: 2;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    .v-step.done .v-step-dot {
+      background-color: #198754;
+      color: #fff;
+    }
+
+    .v-step.active .v-step-dot {
+      background-color: #f59e0b;
+      color: #fff;
+      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+    }
+
+    .v-step.reject .v-step-dot {
+      background-color: #dc3545;
+      color: #fff;
+    }
+
+    .v-step-content {
+      flex: 1;
+      background-color: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+
+    .v-step.active .v-step-content {
+      background-color: #fffbeb;
+      border-color: #fcd34d;
+    }
+
+    .v-step.done .v-step-content {
+      border-color: #bbf7d0;
+    }
+
+    .v-step.reject .v-step-content {
+      background-color: #fef2f2;
+      border-color: #fecaca;
+    }
+  </style>
+</head>
+<body class="py-4">
+
+<div class="container-fluid px-3 px-lg-4" style="max-width: 1560px;">
+  <!-- 頂部標題列 -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <h1 class="h4 fw-bold mb-0">BU優化作業｜主單檢視與主管簽核</h1>
+      <span class="badge rounded-pill text-bg-primary px-3 py-2">目前身分：2700AB課 課長 (王大明)</span>
+    </div>
+    <span class="text-secondary small">左側點選明細標頭切換｜中間顯示單筆明細｜右側查看直立關卡進度</span>
+  </div>
+
+  <!-- 三欄配置：左(主單標頭+明細清單) / 中(單筆明細與簽核) / 右(直立式審核關卡進度) -->
+  <div class="row g-4 align-items-start">
+    <!-- 左側欄位：主單標頭 + 明細標頭清單 -->
+    <aside class="col-12 col-lg-4 col-xl-3 sticky-col">
+      <!-- 主單標頭 -->
+      <div class="card master-card border-0 shadow-sm mb-3">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
+            <div>
+              <div class="text-secondary small">主單ID</div>
+              <div class="fs-5 fw-bold text-primary" id="master-id-display">BU-20261127-0018</div>
+            </div>
+            <div id="master-status-badge"></div>
+          </div>
+
+          <div class="row g-2 small">
+            <div class="col-6 col-lg-12">
+              <span class="text-secondary">建立者：</span>
+              <span class="fw-semibold">陳小華 (業務二課)</span>
+            </div>
+            <div class="col-6 col-lg-12">
+              <span class="text-secondary">建立時間：</span>
+              <span class="fw-semibold">2026-11-27 09:15:30</span>
+            </div>
+            <div class="col-12">
+              <span class="text-secondary">ord編號：</span>
+              <span class="fw-semibold text-secondary" id="master-ord-display">待所有明細執行完畢後產生</span>
+            </div>
+            <div class="col-12">
+              <span class="text-secondary">簽核進度：</span>
+              <span class="fw-semibold" id="master-progress-display">1 / 3 筆已簽核完成</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 左側明細標頭清單 -->
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white py-2 px-3 small fw-bold text-secondary d-flex justify-content-between align-items-center">
+          <span>明細標頭清單（點選切換）</span>
+          <span id="detail-count-badge" class="badge text-bg-light border text-dark">3 筆</span>
+        </div>
+        <div class="list-group list-group-flush" id="detail-header-list"></div>
+      </div>
+    </aside>
+
+    <!-- 中間主要欄位：只呈現目前點選的那一筆明細 -->
+    <main class="col-12 col-lg-8 col-xl-6" id="active-detail-container"></main>
+
+    <!-- 右側欄位：直立式審核關卡進度 -->
+    <aside class="col-12 col-xl-3 sticky-col" id="right-workflow-container"></aside>
+  </div>
+</div>
+
+<!-- Bootstrap Toast 提示元件 -->
+<div class="toast-container position-fixed bottom-0 end-0 p-3">
+  <div id="liveToast" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true">
+    <div class="d-flex">
+      <div class="toast-body" id="toast-message">操作已完成</div>
+      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="關閉"></button>
+    </div>
+  </div>
+</div>
+
+<!-- 引入 Bootstrap 5 JS Bundle -->
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+  const formData = {
+    masterId: "BU-20261127-0018",
+    creator: "陳小華",
+    createTime: "2026-11-27 09:15:30",
+    ordNo: null,
+    selectedSeq: 2, // 左側目前點選的明細序號
+    details: [
+      {
+        seq: 1,
+        detailId: "SC-20261127-0041",
+        formType: "SC",
+        formTypeLabel: "狀況別表單",
+        status: 1, // 0:待簽 / 1:核准 / 2:駁回
+        remark: "客戶急單需求，經品保確認外觀瑕疵不影響功能，申請轉為良品出貨。",
+        workflow: [
+          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦/課長", status: "done", user: "林志強", time: "2026-11-27 09:22" },
+          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "done", user: "王大明 (您)", time: "2026-11-27 09:35" },
+          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "done", user: "張淑芬", time: "2026-11-27 09:42" }
+        ],
+        auditLog: {
+          reviewer: "王大明 (2700AB課 課長)",
+          time: "2026-11-27 09:35:12",
+          comment: "已核對品保檢驗報告編號 #QC-882，同意轉為良品。"
+        },
+        subData: {
+          sourceWarehouse: "W01 - 桃園總倉",
+          itemCode: "A104-88290",
+          itemName: "工業用高壓感測模組 V2",
+          lotNo: "LOT20261015A",
+          location: "B02-04-01",
+          qty: 120,
+          beforeStatus: "02 - 待檢/隔離品",
+          afterStatus: "01 - 正常良品"
+        }
+      },
+      {
+        seq: 2,
+        detailId: "TR-20261127-0089",
+        formType: "TR",
+        formTypeLabel: "移倉表單",
+        status: 0,
+        remark: "配合高雄發貨中心下週出貨排程，提前將序號 1 轉良品之庫存移撥至南區倉。",
+        workflow: [
+          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦", status: "done", user: "林志強", time: "2026-11-27 09:25" },
+          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "active", user: "待您簽核", time: "" },
+          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "wait", user: "張淑芬", time: "" }
+        ],
+        auditLog: null,
+        subData: {
+          beforeWarehouse: "W01 - 桃園總倉",
+          afterWarehouse: "W03 - 高雄發貨倉",
+          itemCode: "A104-88290",
+          itemName: "工業用高壓感測模組 V2",
+          lotNo: "LOT20261015A",
+          location: "B02-04-01",
+          qty: 120,
+          estArrivalDate: "2026-11-30",
+          transferOrderNo: "TRF-990124"
+        }
+      },
+      {
+        seq: 3,
+        detailId: "RP-20261127-0012",
+        formType: "RP",
+        formTypeLabel: "改包裝表單",
+        status: 0,
+        remark: "出口日本客戶指定需更換為日文防潮彩盒包裝，並貼附專屬條碼標籤。",
+        workflow: [
+          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦", status: "done", user: "林志強", time: "2026-11-27 09:28" },
+          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "active", user: "待您簽核", time: "" },
+          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "wait", user: "張淑芬", time: "" }
+        ],
+        auditLog: null,
+        subData: {
+          beforeItem: "A104-88290",
+          beforeItemName: "工業用高壓感測模組 V2",
+          beforeSpec: "裸裝 / 50pcs 工業牛皮箱",
+          beforeStatus: "01 - 正常良品",
+          qty: 60,
+          afterItem: "A104-88290-JP",
+          afterItemName: "工業用高壓感測模組 V2 (日規彩盒版)",
+          afterSpec: "單入防靜電袋 + 日文印刷彩盒",
+          afterStatus: "01 - 正常良品",
+          estStartDate: "2026-12-01",
+          estEndDate: "2026-12-03",
+          workDays: 3,
+          unitCost: 45.50
+        }
+      }
+    ]
+  };
+
+  function getDetailStatusInfo(status) {
+    switch (status) {
+      case 0:
+        return { text: "待簽核", badgeClass: "text-bg-warning", cardClass: "is-pending" };
+      case 1:
+        return { text: "已核准", badgeClass: "text-bg-success", cardClass: "is-approved" };
+      case 2:
+        return { text: "已駁回", badgeClass: "text-bg-danger", cardClass: "is-rejected" };
+      default:
+        return { text: "未知", badgeClass: "text-bg-secondary", cardClass: "" };
+    }
+  }
+
+  function getFormTypeBadge(type) {
+    switch (type) {
+      case "TR":
+        return `<span class="badge text-bg-primary">TR 移倉</span>`;
+      case "SC":
+        return `<span class="badge text-bg-warning text-dark">SC 狀況別</span>`;
+      case "RP":
+        return `<span class="badge text-bg-success">RP 改包裝</span>`;
+      default:
+        return `<span class="badge text-bg-secondary">${type}</span>`;
+    }
+  }
+
+  function updateMasterHeader() {
+    const total = formData.details.length;
+    const approvedCount = formData.details.filter(d => d.status === 1).length;
+    const rejectedCount = formData.details.filter(d => d.status === 2).length;
+    const pendingCount = formData.details.filter(d => d.status === 0).length;
+
+    const statusBadgeEl = document.getElementById("master-status-badge");
+    const ordEl = document.getElementById("master-ord-display");
+    const progressEl = document.getElementById("master-progress-display");
+    const countBadgeEl = document.getElementById("detail-count-badge");
+
+    countBadgeEl.textContent = `${total} 筆`;
+    progressEl.textContent = `${approvedCount + rejectedCount} / ${total} 筆已處理（核准 ${approvedCount}、駁回 ${rejectedCount}）`;
+
+    if (pendingCount > 0) {
+      statusBadgeEl.innerHTML = `<span class="badge text-bg-warning px-3 py-2">0 - 處理中</span>`;
+      ordEl.textContent = "待所有明細執行完畢後產生";
+      ordEl.className = "fw-semibold text-secondary";
+    } else if (rejectedCount === total) {
+      statusBadgeEl.innerHTML = `<span class="badge text-bg-danger px-3 py-2">2 - 全部駁回</span>`;
+      ordEl.textContent = "不產生庫存扣帳單";
+      ordEl.className = "fw-semibold text-danger";
+    } else if (rejectedCount > 0 && approvedCount > 0) {
+      statusBadgeEl.innerHTML = `<span class="badge text-bg-info text-dark px-3 py-2">3 - 部分駁回</span>`;
+      ordEl.textContent = "ORD-20261127-7741 (僅針對核准明細扣帳)";
+      ordEl.className = "fw-semibold text-success";
+    } else {
+      statusBadgeEl.innerHTML = `<span class="badge text-bg-success px-3 py-2">1 - 已完成</span>`;
+      ordEl.textContent = "ORD-20261127-7741 (已執行庫存異動)";
+      ordEl.className = "fw-semibold text-success";
+    }
+  }
+
+  function renderLeftDetailHeaders() {
+    const listEl = document.getElementById("detail-header-list");
+    listEl.innerHTML = formData.details.map(item => {
+      const st = getDetailStatusInfo(item.status);
+      const isSelected = formData.selectedSeq === item.seq;
+
+      let summaryLine = "";
+      if (item.formType === "SC") summaryLine = `${item.subData.itemCode}｜${item.subData.qty} PCS`;
+      if (item.formType === "TR") summaryLine = `${item.subData.beforeWarehouse.split(" ")[0]} ➔ ${item.subData.afterWarehouse.split(" ")[0]} (${item.subData.qty} PCS)`;
+      if (item.formType === "RP") summaryLine = `${item.subData.beforeItem} ➔ ${item.subData.afterItem} (${item.subData.qty} PCS)`;
+
+      return `
+        <div class="list-group-item detail-header-item ${isSelected ? "active-item" : ""} py-3 px-3"
+             onclick="selectDetail(${item.seq})">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <div class="d-flex align-items-center gap-2">
+              <span class="fw-bold small text-primary">#${item.seq}</span>
+              ${getFormTypeBadge(item.formType)}
+              <span class="fw-bold small">${item.detailId}</span>
+            </div>
+            <span class="badge ${st.badgeClass}" style="font-size: 0.72rem;">${st.text}</span>
+          </div>
+          <div class="text-secondary small text-truncate">${summaryLine}</div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function selectDetail(seq) {
+    formData.selectedSeq = seq;
+    renderAll();
+  }
+
+  function stepDetail(offset) {
+    const idx = formData.details.findIndex(d => d.seq === formData.selectedSeq);
+    const nextIdx = idx + offset;
+    if (nextIdx >= 0 && nextIdx < formData.details.length) {
+      formData.selectedSeq = formData.details[nextIdx].seq;
+      renderAll();
+    }
+  }
+
+  function renderSubFormFields(item) {
+    const d = item.subData;
+
+    if (item.formType === "SC") {
+      return `
+        <div class="card border bg-light mb-3">
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">來源倉庫</div>
+                  <div class="fw-semibold">${d.sourceWarehouse}</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">商品料號 / 名稱</div>
+                  <div class="fw-semibold">${d.itemCode} (${d.itemName})</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">批號 / 儲位</div>
+                  <div class="fw-semibold">${d.lotNo} / ${d.location}</div>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">異動數量</div>
+                  <div class="fw-semibold">${d.qty} PCS</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center mt-3 pt-3 border-top">
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-white border">
+                  <div class="small fw-bold text-secondary mb-1">改前狀況別</div>
+                  <div class="fw-bold">${d.beforeStatus}</div>
+                </div>
+              </div>
+              <div class="col-md-2 text-center fw-bold text-primary fs-5">➔</div>
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-primary-subtle border border-primary-subtle">
+                  <div class="small fw-bold text-primary mb-1">改後狀況別</div>
+                  <div class="fw-bold text-primary-emphasis">${d.afterStatus}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 small text-secondary">
+              <strong class="text-dark">申請備註：</strong>${item.remark}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (item.formType === "TR") {
+      return `
+        <div class="card border bg-light mb-3">
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-4">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">商品料號 / 名稱</div>
+                  <div class="fw-semibold">${d.itemCode} (${d.itemName})</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">批號 / 儲位</div>
+                  <div class="fw-semibold">${d.lotNo} / ${d.location}</div>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">移倉數量</div>
+                  <div class="fw-semibold">${d.qty} PCS</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">預計到貨日 / 調撥單號</div>
+                  <div class="fw-semibold">${d.estArrivalDate} (${d.transferOrderNo})</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center mt-3 pt-3 border-top">
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-white border">
+                  <div class="small fw-bold text-secondary mb-1">改前倉庫 (撥出)</div>
+                  <div class="fw-bold">${d.beforeWarehouse}</div>
+                </div>
+              </div>
+              <div class="col-md-2 text-center fw-bold text-primary fs-5">➔</div>
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-primary-subtle border border-primary-subtle">
+                  <div class="small fw-bold text-primary mb-1">改後倉庫 (撥入)</div>
+                  <div class="fw-bold text-primary-emphasis">${d.afterWarehouse}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 small text-secondary">
+              <strong class="text-dark">申請備註：</strong>${item.remark}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    if (item.formType === "RP") {
+      const totalCost = (d.qty * d.unitCost).toLocaleString("zh-TW", { minimumFractionDigits: 2 });
+      return `
+        <div class="card border bg-light mb-3">
+          <div class="card-body">
+            <div class="row g-3">
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">欲更改數量</div>
+                  <div class="fw-semibold">${d.qty} PCS</div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">預計加工區間 (工作天數)</div>
+                  <div class="fw-semibold">${d.estStartDate} ~ ${d.estEndDate} (${d.workDays} 天)</div>
+                </div>
+              </div>
+              <div class="col-md-2">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">改包裝成本單價</div>
+                  <div class="fw-semibold">$${d.unitCost.toFixed(2)}</div>
+                </div>
+              </div>
+              <div class="col-md-3">
+                <div class="p-2 bg-white rounded border">
+                  <div class="text-secondary small">預估總加工成本</div>
+                  <div class="fw-bold text-primary">$${totalCost}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row g-2 align-items-center mt-3 pt-3 border-top">
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-white border small">
+                  <div class="fw-bold text-secondary mb-2">改前商品資訊</div>
+                  <div><strong>料號：</strong>${d.beforeItem}</div>
+                  <div><strong>名稱：</strong>${d.beforeItemName}</div>
+                  <div><strong>規格：</strong>${d.beforeSpec}</div>
+                  <div><strong>狀況別：</strong>${d.beforeStatus}</div>
+                </div>
+              </div>
+              <div class="col-md-2 text-center fw-bold text-primary fs-5">➔</div>
+              <div class="col-md-5">
+                <div class="p-3 rounded bg-primary-subtle border border-primary-subtle small">
+                  <div class="fw-bold text-primary mb-2">改後商品資訊</div>
+                  <div><strong>料號：</strong>${d.afterItem}</div>
+                  <div><strong>名稱：</strong>${d.afterItemName}</div>
+                  <div><strong>規格：</strong>${d.afterSpec}</div>
+                  <div><strong>狀況別：</strong>${d.afterStatus}</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-3 small text-secondary">
+              <strong class="text-dark">申請備註：</strong>${item.remark}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  // 右側：直立式審核關卡進度
+  function renderRightWorkflow(item) {
+    const container = document.getElementById("right-workflow-container");
+    const stepsHtml = item.workflow.map(step => {
+      let statusBadge = `<span class="badge text-bg-secondary">待前關完成</span>`;
+      let dotIcon = step.order;
+
+      if (step.status === "done") {
+        statusBadge = `<span class="badge text-bg-success">已核准</span>`;
+        dotIcon = "✓";
+      } else if (step.status === "active") {
+        statusBadge = `<span class="badge text-bg-warning">審核中</span>`;
+      } else if (step.status === "reject") {
+        statusBadge = `<span class="badge text-bg-danger">已駁回</span>`;
+        dotIcon = "✕";
+      }
+
+      return `
+        <div class="v-step ${step.status}">
+          <div class="v-step-dot">${dotIcon}</div>
+          <div class="v-step-content">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-bold small">${step.order}. ${step.dept}</span>
+              ${statusBadge}
+            </div>
+            <div class="text-secondary small">${step.role}</div>
+            <div class="text-dark small fw-semibold mt-1">簽核人：${step.user}</div>
+            ${step.time ? `<div class="text-secondary" style="font-size: 0.75rem;">時間：${step.time}</div>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = `
+      <div class="card workflow-card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+          <div class="fw-bold small text-primary">審核關卡進度（直立式）</div>
+          <div class="text-secondary" style="font-size: 0.78rem;">明細 #${item.seq}｜${item.detailId} (${item.formTypeLabel})</div>
+        </div>
+        <div class="card-body p-4">
+          <div class="v-stepper">${stepsHtml}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderApprovalSection(item) {
+    if (item.status === 0) {
+      return `
+        <div class="card border-warning bg-warning-subtle">
+          <div class="card-body">
+            <div class="fw-bold mb-2">✍️ 主管簽核作業（明細序號 #${item.seq}）</div>
+            <textarea id="feedback-${item.seq}" class="form-control bg-white mb-3" rows="2" placeholder="請輸入審核回饋意見（若點選「駁回」建議填寫退回原因供申請人修正）..."></textarea>
+            <div class="d-flex justify-content-end gap-2">
+              <button type="button" class="btn btn-danger" onclick="handleDecision(${item.seq}, 2)">✕ 駁回此筆明細</button>
+              <button type="button" class="btn btn-success" onclick="handleDecision(${item.seq}, 1)">✓ 核准此筆明細</button>
+            </div>
+          </div>
+        </div>
+      `;
+    } else {
+      const isApproved = item.status === 1;
+      const resultText = isApproved ? "核准通過" : "駁回退件";
+      const titleClass = isApproved ? "text-success" : "text-danger";
+      return `
+        <div class="card border bg-light">
+          <div class="card-body">
+            <div class="fw-bold ${titleClass} mb-2">${isApproved ? "✓" : "✕"} 簽核紀錄：${resultText}</div>
+            <div class="small text-secondary">
+              <div><strong class="text-dark">簽核人員：</strong>${item.auditLog.reviewer}</div>
+              <div><strong class="text-dark">簽核時間：</strong>${item.auditLog.time}</div>
+              <div><strong class="text-dark">審核回饋：</strong>${item.auditLog.comment || "（無填寫額外意見）"}</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  function renderActiveDetail() {
+    const container = document.getElementById("active-detail-container");
+    const idx = formData.details.findIndex(d => d.seq === formData.selectedSeq);
+    const item = idx >= 0 ? formData.details[idx] : formData.details[0];
+
+    if (!item) {
+      container.innerHTML = `<div class="alert alert-secondary">目前無可檢視的明細資料。</div>`;
+      return null;
+    }
+
+    const st = getDetailStatusInfo(item.status);
+    const hasPrev = idx > 0;
+    const hasNext = idx < formData.details.length - 1;
+
+    container.innerHTML = `
+      <div class="card active-detail-card ${st.cardClass} border-0 shadow-sm">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <span class="seq-circle">${item.seq}</span>
+              ${getFormTypeBadge(item.formType)}
+              <span class="fw-bold fs-6">${item.detailId}</span>
+              <span class="badge ${st.badgeClass}">${st.text}</span>
+            </div>
+            <div class="btn-group btn-group-sm" role="group" aria-label="明細前後切換">
+              <button type="button" class="btn btn-outline-secondary" ${hasPrev ? "" : "disabled"} onclick="stepDetail(-1)">← 上一筆</button>
+              <button type="button" class="btn btn-outline-secondary" ${hasNext ? "" : "disabled"} onclick="stepDetail(1)">下一筆 →</button>
+            </div>
+          </div>
+        </div>
+        <div class="card-body p-4">
+          ${renderSubFormFields(item)}
+          ${renderApprovalSection(item)}
+        </div>
+      </div>
+    `;
+
+    return item;
+  }
+
+  function renderAll() {
+    updateMasterHeader();
+    renderLeftDetailHeaders();
+    const activeItem = renderActiveDetail();
+    if (activeItem) {
+      renderRightWorkflow(activeItem);
+    }
+  }
+
+  function handleDecision(seq, newStatus) {
+    const feedbackEl = document.getElementById(`feedback-${seq}`);
+    const comment = feedbackEl ? feedbackEl.value.trim() : "";
+
+    if (newStatus === 2 && !comment) {
+      alert("駁回明細時，請在「審核回饋」欄位輸入原因，方便申請人修正！");
+      feedbackEl.focus();
+      return;
+    }
+
+    const target = formData.details.find(d => d.seq === seq);
+    if (!target) return;
+
+    const now = new Date();
+    const fullTimeStr = `2026-11-27 ${now.toTimeString().slice(0, 8)}`;
+
+    target.status = newStatus;
+    target.auditLog = {
+      reviewer: "王大明 (2700AB課 課長)",
+      time: fullTimeStr,
+      comment: comment || (newStatus === 1 ? "同意辦理。" : "")
+    };
+
+    const activeStep = target.workflow.find(w => w.status === "active");
+    if (activeStep) {
+      activeStep.status = newStatus === 1 ? "done" : "reject";
+      activeStep.user = "王大明 (您)";
+      activeStep.time = fullTimeStr;
+    }
+
+    const nextPending = formData.details.find(d => d.status === 0);
+    if (nextPending) {
+      formData.selectedSeq = nextPending.seq;
+    }
+
+    renderAll();
+    showToast(`明細序號 #${seq} (${target.detailId}) 已完成${newStatus === 1 ? "核准" : "駁回"}！`);
+  }
+
+  function showToast(msg) {
+    document.getElementById("toast-message").textContent = msg;
+    const toastEl = document.getElementById("liveToast");
+    const toast = bootstrap.Toast.getOrCreateInstance(toastEl);
+    toast.show();
+  }
+
+  renderAll();
+</script>
+
+</body>
+</html>
