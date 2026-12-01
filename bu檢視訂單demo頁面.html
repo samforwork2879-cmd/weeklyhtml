@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BU優化 - 主單明細檢視與主管簽核作業 (三欄直立關卡版)</title>
+  <title>BU優化 - 主單明細檢視與主管簽核作業</title>
   <!-- 引入 Bootstrap 5 CSS -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
@@ -185,7 +185,7 @@
   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div class="d-flex flex-wrap align-items-center gap-2">
       <h1 class="h4 fw-bold mb-0">BU優化作業｜主單檢視與主管簽核</h1>
-      <span class="badge rounded-pill text-bg-primary px-3 py-2">目前身分：2700AB課 課長 (王大明)</span>
+      <span class="badge rounded-pill text-bg-primary px-3 py-2">產品課主管</span>
     </div>
     <span class="text-secondary small">左側點選明細標頭切換｜中間顯示單筆明細｜右側查看直立關卡進度</span>
   </div>
@@ -200,7 +200,7 @@
           <div class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
             <div>
               <div class="text-secondary small">主單ID</div>
-              <div class="fs-5 fw-bold text-primary" id="master-id-display">BU-20261127-0018</div>
+              <div class="fs-5 fw-bold text-primary" id="master-id-display">Main_202611270001</div>
             </div>
             <div id="master-status-badge"></div>
           </div>
@@ -208,7 +208,7 @@
           <div class="row g-2 small">
             <div class="col-6 col-lg-12">
               <span class="text-secondary">建立者：</span>
-              <span class="fw-semibold">陳小華 (業務二課)</span>
+              <span class="fw-semibold">測試員一</span>
             </div>
             <div class="col-6 col-lg-12">
               <span class="text-secondary">建立時間：</span>
@@ -258,89 +258,87 @@
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <script>
   const formData = {
-    masterId: "BU-20261127-0018",
-    creator: "陳小華",
+    masterId: "Main_202611270001",
+    creator: "測試員一",
     createTime: "2026-11-27 09:15:30",
     ordNo: null,
     selectedSeq: 2, // 左側目前點選的明細序號
     details: [
       {
         seq: 1,
-        detailId: "SC-20261127-0041",
+        detailId: "SC202611270001",
         formType: "SC",
         formTypeLabel: "狀況別表單",
         status: 1, // 0:待簽 / 1:核准 / 2:駁回
         remark: "客戶急單需求，經品保確認外觀瑕疵不影響功能，申請轉為良品出貨。",
         workflow: [
-          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦/課長", status: "done", user: "林志強", time: "2026-11-27 09:22" },
-          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "done", user: "王大明 (您)", time: "2026-11-27 09:35" },
-          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "done", user: "張淑芬", time: "2026-11-27 09:42" }
+          { order: 1, dept: "物流課", role: "關卡層級：課長", status: "done", user: "物流課長", time: "2026-11-27 09:22" }
         ],
         auditLog: {
-          reviewer: "王大明 (2700AB課 課長)",
+          reviewer: "物流課長",
           time: "2026-11-27 09:35:12",
           comment: "已核對品保檢驗報告編號 #QC-882，同意轉為良品。"
         },
         subData: {
-          sourceWarehouse: "W01 - 桃園總倉",
-          itemCode: "A104-88290",
-          itemName: "工業用高壓感測模組 V2",
-          lotNo: "LOT20261015A",
-          location: "B02-04-01",
+          sourceWarehouse: "88 桃園總倉",
+          itemCode: "SB984",
+          itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+          lotNo: "20260529",
+          location: "Q000",
           qty: 120,
-          beforeStatus: "02 - 待檢/隔離品",
-          afterStatus: "01 - 正常良品"
+          beforeStatus: "A01",
+          afterStatus: "A99"
         }
       },
       {
         seq: 2,
-        detailId: "TR-20261127-0089",
+        detailId: "TR202611270001",
         formType: "TR",
         formTypeLabel: "移倉表單",
         status: 0,
         remark: "配合高雄發貨中心下週出貨排程，提前將序號 1 轉良品之庫存移撥至南區倉。",
         workflow: [
-          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦", status: "done", user: "林志強", time: "2026-11-27 09:25" },
-          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "active", user: "待您簽核", time: "" },
-          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "wait", user: "張淑芬", time: "" }
+          { order: 1, dept: "產品課", role: "關卡層級：課主管", status: "active", user: "待您簽核", time: "2026-11-27 09:25" },
+          { order: 2, dept: "產品課", role: "關卡層級：部主管", status: "wait", user: "產品部主管", time: "" },
+          { order: 3, dept: "物流課", role: "關卡層級：課長", status: "wait", user: "物流課長", time: "" }
         ],
         auditLog: null,
         subData: {
-          beforeWarehouse: "W01 - 桃園總倉",
-          afterWarehouse: "W03 - 高雄發貨倉",
-          itemCode: "A104-88290",
-          itemName: "工業用高壓感測模組 V2",
-          lotNo: "LOT20261015A",
-          location: "B02-04-01",
+          beforeWarehouse: "88 桃園總倉",
+          afterWarehouse: "03 路竹倉",
+          itemCode: "SB984",
+          itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+          lotNo: "20260529",
+          location: "Q000",
           qty: 120,
-          estArrivalDate: "2026-11-30",
-          transferOrderNo: "TRF-990124"
+          estArrivalDate: "2026-12-10",
+          transferOrderNo: "系統生成"
         }
       },
       {
         seq: 3,
-        detailId: "RP-20261127-0012",
+        detailId: "RP202611270001",
         formType: "RP",
         formTypeLabel: "改包裝表單",
         status: 0,
         remark: "出口日本客戶指定需更換為日文防潮彩盒包裝，並貼附專屬條碼標籤。",
         workflow: [
-          { order: 1, dept: "2740供應鏈管理課", role: "關卡層級：經辦", status: "done", user: "林志強", time: "2026-11-27 09:28" },
-          { order: 2, dept: "2700AB課", role: "關卡層級：課長", status: "active", user: "待您簽核", time: "" },
-          { order: 3, dept: "NIC生管課", role: "關卡層級：課主管", status: "wait", user: "張淑芬", time: "" }
+          { order: 1, dept: "產品課", role: "關卡層級：課主管", status: "active", user: "待您簽核", time: "" },
+          { order: 2, dept: "產品課", role: "關卡層級：部主管", status: "wait", user: "產品部主管", time: "" },
+          { order: 3, dept: "物流課", role: "關卡層級：課長", status: "wait", user: "物流課長", time: "" }
         ],
         auditLog: null,
         subData: {
-          beforeItem: "A104-88290",
-          beforeItemName: "工業用高壓感測模組 V2",
-          beforeSpec: "裸裝 / 50pcs 工業牛皮箱",
-          beforeStatus: "01 - 正常良品",
-          qty: 60,
-          afterItem: "A104-88290-JP",
-          afterItemName: "工業用高壓感測模組 V2 (日規彩盒版)",
-          afterSpec: "單入防靜電袋 + 日文印刷彩盒",
-          afterStatus: "01 - 正常良品",
-          estStartDate: "2026-12-01",
+          beforeItem: "SB984",
+          beforeItemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+          beforeSpec: "1箱/20入",
+          beforeStatus: "A01",
+          qty: 120,
+          afterItem: "SB985",
+          afterItemName: "BANANAL香氛沐浴乳香梨小蒼蘭-改",
+          afterSpec: "1箱/20入",
+          afterStatus: "A99",
+          estStartDate: "2026-11-30",
           estEndDate: "2026-12-03",
           workDays: 3,
           unitCost: 45.50
