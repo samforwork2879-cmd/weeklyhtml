@@ -15,7 +15,10 @@
     <script src="https://cdn.jsdelivr.net/npm/marked@18.0.5/lib/marked.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.11.1/highlight.min.js"></script>
     <!-- 引入 Font Awesome 圖示 -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" />
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+    />
   </head>
   <body>
     <div class="container">
@@ -30,7 +33,28 @@
         <button id="btn-new" class="btn btn-primary">
           <i class="fa-solid fa-plus"></i> 新增週報
         </button>
-        <ul id="report-list"></ul>
+
+        <!-- 新增：歷史週報搜尋框 -->
+        <div class="sidebar-search">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input
+            type="text"
+            id="report-search"
+            placeholder="搜尋標題、標籤或內容..."
+            aria-label="搜尋歷史週報"
+          />
+          <button
+            type="button"
+            id="btn-clear-search"
+            class="search-clear-btn"
+            title="清除搜尋"
+            hidden
+          >
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div id="report-list"></div>
       </aside>
 
       <!-- 右側：編輯與預覽區域 -->
@@ -124,15 +148,43 @@
             <button id="btn-choose-backup-folder" class="btn btn-secondary">
               <i class="fa-solid fa-folder-open"></i> 設定備份資料夾
             </button>
-            <span id="backup-folder-status" class="image-folder-status">備份：未設定</span>
+            <span id="backup-folder-status" class="image-folder-status"
+              >備份：未設定</span
+            >
           </div>
         </div>
 
         <!-- 工作區：左編輯、右預覽 -->
-        <div class="workspace">
+        <div class="workspace mode-split" id="workspace">
           <div class="editor-wrapper">
             <h3>
               <span><i class="fa-solid fa-pen"></i> 編輯器 (Markdown)</span>
+              <div class="view-switch" role="group" aria-label="檢視模式切換">
+                <button
+                  type="button"
+                  class="view-btn active"
+                  data-view="split"
+                  title="雙欄並排"
+                >
+                  雙欄
+                </button>
+                <button
+                  type="button"
+                  class="view-btn"
+                  data-view="editor"
+                  title="僅顯示編輯器"
+                >
+                  編輯
+                </button>
+                <button
+                  type="button"
+                  class="view-btn"
+                  data-view="preview"
+                  title="全寬預覽（方便檢視與複製）"
+                >
+                  預覽
+                </button>
+              </div>
             </h3>
             <textarea
               id="markdown-input"
@@ -140,13 +192,46 @@
             ></textarea>
           </div>
           <div class="preview-wrapper">
-            <h3><span><i class="fa-solid fa-eye"></i> 即時預覽</span></h3>
+            <h3>
+              <span><i class="fa-solid fa-eye"></i> 即時預覽</span>
+              <div class="view-switch" role="group" aria-label="檢視模式切換">
+                <button
+                  type="button"
+                  class="view-btn active"
+                  data-view="split"
+                  title="雙欄並排"
+                >
+                  雙欄
+                </button>
+                <button
+                  type="button"
+                  class="view-btn"
+                  data-view="editor"
+                  title="僅顯示編輯器"
+                >
+                  編輯
+                </button>
+                <button
+                  type="button"
+                  class="view-btn"
+                  data-view="preview"
+                  title="全寬預覽（方便檢視與複製）"
+                >
+                  預覽
+                </button>
+              </div>
+            </h3>
             <div id="html-preview" class="markdown-body"></div>
           </div>
         </div>
       </main>
     </div>
-    <input id="import-json-input" type="file" accept=".json,application/json" hidden />
+    <input
+      id="import-json-input"
+      type="file"
+      accept=".json,application/json"
+      hidden
+    />
     <script src="script.js"></script>
   </body>
 </html>

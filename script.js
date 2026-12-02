@@ -8,6 +8,10 @@ let currentTags = [];
 
 const markedApi = window.marked;
 const hljsApi = window.hljs;
+const VIEW_MODE_KEY = 'weekly_reports_view_mode';
+let searchKeyword = '';
+let collapsedYears = new Set();
+let hasInitializedYearCollapse = false;
 let toastContainer = null;
 let autosaveTimerId = null;
 let jsonBackupTimerId = null;
@@ -18,6 +22,10 @@ const JSON_BACKUP_INTERVAL_MS = 60 * 60 * 1000;
 const INFO_BLOCK_OPEN_PATTERN = /^\s*:::\s*info(?:\s*:::\s*)?(?:\s+(.*))?\s*$/i;
 const INFO_BLOCK_CLOSE_PATTERN = /^\s*:::\s*$/;
 const CODE_FENCE_OPEN_PATTERN = /^\s*(`{3,}|~{3,})(.*)$/;
+const workspaceEl = document.getElementById('workspace');
+const reportSearchInput = document.getElementById('report-search');
+const btnClearSearch = document.getElementById('btn-clear-search');
+const viewButtons = document.querySelectorAll('.view-btn');
 
 // === 安全相容的 Markdown 解析器 ===
 function parseMarkdown(text) {
@@ -323,10 +331,62 @@ if (markedApi && typeof markedApi.setOptions === 'function') {
     console.error("Marked.js 載入失敗，預覽會改用純文字換行顯示。");
 }
 
+function applySavedViewMode() {
+    const saved = localStorage.getItem(VIEW_MODE_KEY);
+    const validMode = ['split', 'editor', 'preview'].includes(saved) ? saved : 'split';
+    setViewMode(validMode, false);
+}
+
+function setViewMode(mode, persist = true) {
+    const targetMode = ['split', 'editor', 'preview'].includes(mode) ? mode : 'split';
+    if (workspaceEl) {
+        workspaceEl.classList.remove('mode-split', 'mode-editor', 'mode-preview');
+        workspaceEl.classList.add(`mode-${targetMode}`);
+    }
+
+    viewButtons.forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.view === targetMode);
+    });
+
+    if (persist) {
+        localStorage.setItem(VIEW_MODE_KEY, targetMode);
+    }
+}
+
 // 初始化載入
 init();
 
 function init() {
+    applySavedViewMode();
+
+viewButtons.forEach(btn => {
+    btn.addEventListener('click', () => {
+        setViewMode(btn.dataset.view);
+    });
+});
+
+if (reportSearchInput) {
+    reportSearchInput.addEventListener('input', () => {
+        searchKeyword = reportSearchInput.value.trim().toLowerCase();
+        if (btnClearSearch) {
+            btnClearSearch.hidden = !searchKeyword;
+        }
+        renderReportList();
+    });
+}
+
+if (btnClearSearch) {
+    btnClearSearch.addEventListener('click', () => {
+        searchKeyword = '';
+        if (reportSearchInput) {
+            reportSearchInput.value = '';
+            reportSearchInput.focus();
+        }
+        btnClearSearch.hidden = true;
+        renderReportList();
+    });
+}
+
     ensureToastContainer();
     applySavedTheme();
     renderReportList();
@@ -373,54 +433,125 @@ function init() {
     updateBackupFolderStatus();
 }
 
-// 渲染左側列表
-function renderReportList() { 
-    reportList.innerHTML = ''; 
-    
-    // 🔍 改為依照標題 (title) 進行字串排序
-    reports.sort((a, b) => {
+function getReportYear(report) {
+    const titleMatch = String(report.title || '').match(/\b(20\d{2})\b/);
+    if (titleMatch) return titleMatch[1];
+    if (report.updatedAt) {
+        return String(new Date(report.updatedAt).getFullYear());
+    }
+    return '其他';
+}
+
+function matchesSearchKeyword(report, keyword) {
+    if (!keyword) return true;
+    const title = String(report.title || '').toLowerCase();
+    const content = String(report.content || '').toLowerCase();
+    const tags = Array.isArray(report.tags) ? report.tags.join(' ').toLowerCase() : '';
+    return title.includes(keyword) || content.includes(keyword) || tags.includes(keyword);
+}
+
+function renderReportList() {
+    reportList.innerHTML = '';
+
+    const sortedReports = [...reports].sort((a, b) => {
         const matchA = (a.title || '未命名週報').match(/^\d{4}\/\d{1,2}\/\d{1,2}/);
         const matchB = (b.title || '未命名週報').match(/^\d{4}\/\d{1,2}\/\d{1,2}/);
         if (matchA && matchB) {
-            return new Date(matchB[0]) - new Date(matchA[0]);    
+            return new Date(matchB[0]) - new Date(matchA[0]);
         }
-
-        if (matchA) return -1; // a 有日期，b 沒有日期，a 排前面
-        if (matchB) return 1;  // b 有日期，a 沒有日期，b 排前面
-
+        if (matchA) return -1;
+        if (matchB) return 1;
         return (b.title || '未命名週報').localeCompare(a.title || '未命名週報', 'zh-Hant');
-        // return titleB.localeCompare(titleA, 'zh-Hant'); // 'zh-Hant' 確保繁體中文排序符合預期
-    }).forEach(report => { 
-        const li = document.createElement('li'); 
-        li.className = report.id === currentReportId ? 'active' : ''; 
-        
-        const title = document.createElement('span'); 
-        title.textContent = report.id === currentReportId ? report.title || '未命名週報' : report.title || '未命名週報'; 
-        // 註：上一行維持你原本的預設值邏輯
-        title.textContent = report.title || '未命名週報';
-        
-        const deleteButton = document.createElement('button'); 
-        deleteButton.className = 'delete-btn'; 
-        deleteButton.dataset.id = report.id; 
-        deleteButton.title = '刪除週報'; 
-        deleteButton.innerHTML = '<i class="fa-solid fa-trash"></i>'; 
-        
-        li.append(title, deleteButton); 
-        li.addEventListener('click', (e) => { 
-            if (!e.target.closest('.delete-btn')) { 
-                loadReport(report.id); 
-            } 
-        }); 
-        reportList.appendChild(li); 
-    }); 
-    
-    // 綁定刪除按鈕事件 
-    document.querySelectorAll('.delete-btn').forEach(btn => { 
-        btn.addEventListener('click', (e) => { 
-            e.stopPropagation(); 
-            deleteReport(btn.dataset.id); 
-        }); 
-    }); 
+    });
+
+    const filteredReports = sortedReports.filter(r => matchesSearchKeyword(r, searchKeyword));
+
+    if (filteredReports.length === 0) {
+        const emptyEl = document.createElement('div');
+        emptyEl.className = 'report-empty-tip';
+        emptyEl.textContent = searchKeyword ? '找不到符合的週報' : '目前尚無週報';
+        reportList.appendChild(emptyEl);
+        return;
+    }
+
+    // 依年份分組
+    const groupedMap = new Map();
+    filteredReports.forEach(report => {
+        const year = getReportYear(report);
+        if (!groupedMap.has(year)) {
+            groupedMap.set(year, []);
+        }
+        groupedMap.get(year).push(report);
+    });
+
+    const years = Array.from(groupedMap.keys());
+    const latestYear = years[0];
+
+    // 首次渲染時，預設只展開最新年份，其餘年份收合
+    if (!hasInitializedYearCollapse) {
+        years.forEach((year, idx) => {
+            if (idx > 0) collapsedYears.add(year);
+        });
+        hasInitializedYearCollapse = true;
+    }
+
+    years.forEach(year => {
+        const groupReports = groupedMap.get(year);
+        const isCollapsed = searchKeyword ? false : collapsedYears.has(year);
+
+        const groupEl = document.createElement('div');
+        groupEl.className = `year-group${isCollapsed ? ' collapsed' : ''}`;
+
+        const headerBtn = document.createElement('button');
+        headerBtn.type = 'button';
+        headerBtn.className = 'year-group-header';
+        headerBtn.innerHTML = `
+            <span class="year-group-left">
+                <i class="fa-solid fa-chevron-down year-chevron"></i>
+                <span>${escapeHtml(year)} 年</span>
+            </span>
+            <span class="year-count">${groupReports.length} 筆</span>
+        `;
+        headerBtn.addEventListener('click', () => {
+            if (collapsedYears.has(year)) {
+                collapsedYears.delete(year);
+            } else {
+                collapsedYears.add(year);
+            }
+            renderReportList();
+        });
+
+        const ul = document.createElement('ul');
+        ul.className = 'year-group-items';
+
+        groupReports.forEach(report => {
+            const li = document.createElement('li');
+            li.className = report.id === currentReportId ? 'active' : '';
+
+            const title = document.createElement('span');
+            title.textContent = report.title || '未命名週報';
+
+            const deleteButton = document.createElement('button');
+            deleteButton.className = 'delete-btn';
+            deleteButton.dataset.id = report.id;
+            deleteButton.title = '刪除週報';
+            deleteButton.innerHTML = '<i class="fa-solid fa-trash"></i>';
+            deleteButton.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteReport(report.id);
+            });
+
+            li.append(title, deleteButton);
+            li.addEventListener('click', () => {
+                loadReport(report.id);
+            });
+
+            ul.appendChild(li);
+        });
+
+        groupEl.append(headerBtn, ul);
+        reportList.appendChild(groupEl);
+    });
 }
 
 // function renderReportList() {
