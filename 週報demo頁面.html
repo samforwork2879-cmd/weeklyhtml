@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="zh-TW" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>工作週報紀錄系統 — Modern Edition</title>
+  <style>
+    :root {
+      --bg-app: #0f172a;
+      --bg-sidebar: #111827;
+      --bg-card: #1e293b;
+      --bg-input: #0f172a;
+      --border: #334155;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --accent-green: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-purple: #8b5cf6;
+      --accent-rose: #f43f5e;
+      --radius: 10px;
+      --shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #f8fafc;
+      --bg-sidebar: #ffffff;
+      --bg-card: #ffffff;
+      --bg-input: #f1f5f9;
+      --border: #e2e8f0;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei", sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+      line-height: 1.5;
+    }
+
+    /* 側邊欄 */
+    .sidebar {
+      width: 280px;
+      background: var(--bg-sidebar);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+    }
+    .sidebar-header {
+      padding: 18px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 8px; }
+    .btn-new {
+      margin: 14px 16px 10px;
+      padding: 10px;
+      background: var(--primary);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius);
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn-new:hover { background: var(--primary-hover); }
+    .search-box {
+      margin: 0 16px 12px;
+      position: relative;
+    }
+    .search-box input {
+      width: 100%;
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 13px;
+    }
+    .history-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 0 12px 16px;
+    }
+    .year-label {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 8px 8px 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .history-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      margin-bottom: 4px;
+      transition: 0.15s;
+      border: 1px solid transparent;
+    }
+    .history-item:hover { background: rgba(59, 130, 246, 0.1); }
+    .history-item.active {
+      background: rgba(59, 130, 246, 0.18);
+      border-color: rgba(59, 130, 246, 0.4);
+    }
+    .history-title { font-size: 14px; font-weight: 600; }
+    .history-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+
+    /* 主工作區 */
+    .main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-card);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .title-group { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 220px; }
+    .title-input {
+      font-size: 18px;
+      font-weight: 700;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-main);
+      padding: 4px 8px;
+      border-radius: 6px;
+      width: 230px;
+    }
+    .title-input:focus { border-color: var(--primary); outline: none; background: var(--bg-input); }
+    .save-status { font-size: 12px; color: var(--accent-green); }
+
+    .toolbar-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .btn {
+      padding: 7px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--bg-input);
+      color: var(--text-main);
+      font-size: 13px;
+      cursor: pointer;
+      transition: 0.15s;
+    }
+    .btn:hover { border-color: var(--primary); }
+    .btn-primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-accent {
+      background: rgba(16, 185, 129, 0.15);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34d399;
+    }
+    .btn-accent:hover { background: rgba(16, 185, 129, 0.25); }
+
+    /* 模式切換 Tabs */
+    .view-tabs {
+      display: flex;
+      background: var(--bg-input);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .view-tab {
+      padding: 5px 12px;
+      font-size: 13px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .view-tab.active {
+      background: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+    }
+
+    /* 內容區 */
+    .workspace {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      max-width: 1100px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    /* 標籤列 */
+    .tags-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .tag-chip {
+      background: rgba(59, 130, 246, 0.15);
+      color: #60a5fa;
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tag-chip button {
+      background: none; border: none; color: inherit; cursor: pointer; font-size: 14px;
+    }
+    .tag-input {
+      background: transparent;
+      border: 1px dashed var(--border);
+      color: var(--text-main);
+      padding: 3px 10px;
+      border-radius: 99px;
+      font-size: 12px;
+      width: 150px;
+    }
+
+    /* 結構化工作項目卡片 */
+    .task-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: var(--shadow);
+      transition: 0.15s;
+    }
+    .task-card:hover { border-color: #475569; }
+    .task-header {
+      display: grid;
+      grid-template-columns: 110px 180px 120px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .field {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 13px;
+      width: 100%;
+    }
+    .field:focus { outline: none; border-color: var(--primary); }
+    textarea.field {
+      resize: vertical;
+      min-height: 68px;
+      font-family: inherit;
+      line-height: 1.6;
+    }
+    .btn-del {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      padding: 4px 8px;
+    }
+    .btn-del:hover { color: var(--accent-rose); }
+
+    .add-row-bar {
+      display: flex;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    /* Markdown / 預覽區塊 */
+    .md-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .md-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .md-editor {
+      width: 100%;
+      min-height: 440px;
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      font-family: "Fira Code", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.6;
+    }
+    .preview-table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--bg-card);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+    .preview-table th, .preview-table td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+      font-size: 14px;
+    }
+    .preview-table th {
+      background: rgba(59, 130, 246, 0.12);
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .badge-新增 { background: rgba(16, 185, 129, 0.18); color: #34d399; }
+    .badge-調整 { background: rgba(245, 158, 11, 0.18); color: #fbbf24; }
+    .badge-協助 { background: rgba(139, 92, 246, 0.18); color: #a78bfa; }
+    .badge-維運 { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+
+    .hidden { display: none !important; }
+
+    @media (max-width: 820px) {
+      .sidebar { width: 220px; }
+      .task-header { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+  <input type="file" id="jsonFileInput" accept=".json,application/json" class="hidden" />
+
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <div class="brand">📋 週報紀錄系統</div>
+      <button class="btn" id="themeToggle" title="切換主題">🌓</button>
+    </div>
+    <button class="btn-new" id="btnNewReport">+ 新增本週週報</button>
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="搜尋系統名稱、標籤或內容..." />
+    </div>
+    <div class="history-list" id="historyList"></div>
+  </aside>
+
+  <main class="main">
+    <header class="topbar">
+      <div class="title-group">
+        <input type="text" class="title-input" id="reportTitle" value="2026/11/26 - 12/03" />
+        <span class="save-status" id="saveStatus">● 已自動儲存</span>
+      </div>
+
+      <div class="view-tabs">
+        <button class="view-tab active" data-mode="card">卡片編輯</button>
+        <button class="view-tab" data-mode="preview">表格預覽</button>
+        <button class="view-tab" data-mode="markdown">Markdown 原始碼</button>
+      </div>
+
+      <div class="toolbar-actions">
+        <button class="btn" id="btnCopyMd">複製 MD</button>
+        <button class="btn" id="btnExportMd">匯出 .md</button>
+        <button class="btn" id="btnImportJson">匯入 JSON</button>
+        <button class="btn" id="btnExportJson">備份 JSON</button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div class="tags-bar" id="tagsBar"></div>
+
+      <section id="modeCard">
+        <div id="taskCardsContainer"></div>
+        <div class="add-row-bar">
+          <button class="btn btn-primary" id="btnAddTask">+ 新增工作項目</button>
+        </div>
+      </section>
+
+      <section id="modePreview" class="hidden"></section>
+
+      <section id="modeMarkdown" class="hidden">
+        <div class="md-toolbar">
+          <span class="md-hint">支援標準 4 欄 Markdown 表格（負責人員｜項目｜類型｜進度說明），修改後可反向解析為卡片。</span>
+          <button class="btn btn-accent" id="btnParseMdToCards">↺ 解析 MD 到卡片</button>
+        </div>
+        <textarea class="md-editor" id="mdTextarea" spellcheck="false"></textarea>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const defaultReports = [
+      {
+        id: "r-2026-1126",
+        year: "2026",
+        title: "2026/11/26 - 12/03",
+        tags: ["收貨單系統", "MSSQL", "訂單APP", "CVS後台"],
+        items: [
+          { owner: "承翰", system: "訂單APP", type: "調整", detail: "1. 調整mis、經銷商、督導、課主管操作手冊簡報，新增關於退貨單上傳圖片與退貨金額超過提醒" },
+          { owner: "承翰", system: "聯嵩福委會", type: "新增", detail: "1. 新增忘記密碼設定頁面" }
+        ]
+      }
+    ];
+
+    let reports = JSON.parse(localStorage.getItem("weekly_reports_v2")) || defaultReports;
+    let currentId = reports[0].id;
+    let currentMode = "card";
+
+    const getCurrentReport = () => reports.find(r => r.id === currentId);
+    const stripBold = (text = "") => text.replace(/\*\*/g, "").replace(/\*/g, "").trim();
+
+    // 嚴格判斷是否為有效工作項目（完全空白或只有預設占位且無內容則視為空列）
+    function isMeaningfulTaskItem(item) {
+      if (!item || typeof item !== "object") return false;
+      const owner = String(item.owner || "").trim();
+      const system = String(item.system || "").trim();
+      const detail = String(item.detail || "").replace(/<br\s*\/?>/gi, "").trim();
+      return Boolean(system || detail || (owner && owner !== "承翰" && owner !== "李承翰"));
+    }
+
+    function saveToStorage() {
+      localStorage.setItem("weekly_reports_v2", JSON.stringify(reports));
+      const status = document.getElementById("saveStatus");
+      status.textContent = "● 儲存中...";
+      setTimeout(() => { status.textContent = "● 已自動儲存"; }, 400);
+      renderHistory(document.getElementById("searchInput").value);
+    }
+
+    function renderHistory(filter = "") {
+      const listEl = document.getElementById("historyList");
+      const kw = filter.trim().toLowerCase();
+      const filtered = reports.filter(r =>
+        r.title.toLowerCase().includes(kw) ||
+        (r.tags || []).some(t => t.toLowerCase().includes(kw)) ||
+        (r.items || []).some(i => i.system.toLowerCase().includes(kw) || i.detail.toLowerCase().includes(kw))
+      );
+
+      listEl.innerHTML = `<div class="year-label"><span>週報列表</span><span>${filtered.length} 筆</span></div>`;
+      filtered.forEach(r => {
+        const div = document.createElement("div");
+        div.className = `history-item ${r.id === currentId ? "active" : ""}`;
+        div.innerHTML = `
+          <div class="history-title">${r.title}</div>
+          <div class="history-meta">${(r.items || []).length} 項工作 · ${(r.tags || []).slice(0, 2).join(", ") || "無標籤"}</div>
+        `;
+        div.onclick = () => {
+          currentId = r.id;
+          renderAll();
+        };
+        listEl.appendChild(div);
+      });
+    }
+
+    function renderTags() {
+      const report = getCurrentReport();
+      if (!report.tags) report.tags = [];
+      const bar = document.getElementById("tagsBar");
+      bar.innerHTML = "";
+      report.tags.forEach((tag, idx) => {
+        const chip = document.createElement("span");
+        chip.className = "tag-chip";
+        chip.innerHTML = `#${tag} <button title="移除">×</button>`;
+        chip.querySelector("button").onclick = () => {
+          report.tags.splice(idx, 1);
+          saveToStorage();
+          renderTags();
+        };
+        bar.appendChild(chip);
+      });
+
+      const input = document.createElement("input");
+      input.className = "tag-input";
+      input.placeholder = "+ 新增標籤 (Enter)";
+      input.onkeydown = (e) => {
+        if (e.key === "Enter" && input.value.trim()) {
+          report.tags.push(input.value.trim());
+          saveToStorage();
+          renderTags();
+        }
+      };
+      bar.appendChild(input);
+    }
+
+    function renderCards() {
+      const report = getCurrentReport();
+      const container = document.getElementById("taskCardsContainer");
+      container.innerHTML = "";
+
+      (report.items || []).forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "task-card";
+        card.innerHTML = `
+          <div class="task-header">
+            <input class="field" data-key="owner" value="${item.owner || ""}" placeholder="負責人員" />
+            <input class="field" data-key="system" value="${item.system || ""}" placeholder="系統/項目名稱" />
+            <input class="field" list="typeOptions" data-key="type" value="${item.type || "新增"}" placeholder="類型" />
+            <div style="font-size:12px; color:var(--text-muted);">項目 #${idx + 1}</div>
+            <button class="btn-del" title="刪除此項">🗑️</button>
+          </div>
+          <textarea class="field" data-key="detail" placeholder="輸入本週進度與說明（支援多行）...">${item.detail || ""}</textarea>
+        `;
+
+        card.querySelectorAll("[data-key]").forEach(el => {
+          el.oninput = (e) => {
+            item[e.target.dataset.key] = e.target.value;
+            saveToStorage();
+          };
+        });
+
+        card.querySelector(".btn-del").onclick = () => {
+          report.items.splice(idx, 1);
+          saveToStorage();
+          renderCards();
+        };
+
+        container.appendChild(card);
+      });
+    }
+
+    function generateMarkdown(report) {
+      const header = `| **負責人員** | **項目** | **重要工作/說明** | **本週進度 / 問題點** |\n| --- | --- | --- | --- |`;
+      const rows = (report.items || []).map(i => {
+        const cleanDetail = (i.detail || "").replace(/\r?\n/g, "<br>");
+        return `| ${i.owner || ""} | ${i.system || ""} | ${i.type || "新增"} | ${cleanDetail} |`;
+      });
+      return `${header}\n${rows.join("\n")}`;
+    }
+
+    // 解析 Markdown 表格（只取 4 欄工作列，並過濾空白/分隔線/表頭）
+    function parseMarkdownToItems(mdText) {
+      const lines = (mdText || "")
+        .split(/\r?\n/)
+        .map(line => line.trim())
+        .filter(line => line.startsWith("|") && line.includes("|"));
+
+      const parsedItems = [];
+
+      for (const line of lines) {
+        const cells = line
+          .replace(/^\|/, "")
+          .replace(/\|$/, "")
+          .split(/(?<!\\)\|/)
+          .map(c => stripBold(c.replace(/\\\|/g, "|")));
+
+        // 只處理 4 欄工作表格，避免把 2 欄/3 欄/8 欄其他表格誤塞進來
+        if (cells.length !== 4) continue;
+
+        const isSeparator = cells.every(c => /^:?-{1,}:?$/.test(c));
+        if (isSeparator) continue;
+
+        const isHeader =
+          cells[0].includes("負責人員") &&
+          cells[1].includes("項目");
+        if (isHeader) continue;
+
+        const owner = cells[0] || "承翰";
+        const system = cells[1];
+        const rawType = cells[2];
+        const detail = cells[3].replace(/<br\s*\/?>/gi, "\n").trim();
+
+        const candidate = {
+          owner,
+          system,
+          type: rawType || "新增",
+          detail
+        };
+
+        if (!isMeaningfulTaskItem(candidate)) continue;
+        parsedItems.push(candidate);
+      }
+
+      return parsedItems;
+    }
+
+    function renderPreview() {
+      const report = getCurrentReport();
+      const previewEl = document.getElementById("modePreview");
+      const rowsHtml = (report.items || []).map(i => {
+        const badgeClass = ["新增", "調整", "協助", "維運"].includes(i.type) ? `badge-${i.type}` : "badge-新增";
+        return `
+          <tr>
+            <td style="width:90px;"><strong>${i.owner || ""}</strong></td>
+            <td style="width:150px;">${i.system || ""}</td>
+            <td style="width:110px;"><span class="badge ${badgeClass}">${i.type || ""}</span></td>
+            <td>${(i.detail || "").replace(/\r?\n/g, "<br>")}</td>
+          </tr>
+        `;
+      }).join("");
+
+      previewEl.innerHTML = `
+        <table class="preview-table">
+          <thead>
+            <tr>
+              <th>負責人員</th>
+              <th>項目</th>
+              <th>類型</th>
+              <th>本週進度 / 問題點</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      `;
+    }
+
+    function switchMode(targetMode) {
+      currentMode = targetMode;
+      document.querySelectorAll(".view-tab").forEach(t => {
+        t.classList.toggle("active", t.dataset.mode === currentMode);
+      });
+
+      document.getElementById("modeCard").classList.toggle("hidden", currentMode !== "card");
+      document.getElementById("modePreview").classList.toggle("hidden", currentMode !== "preview");
+      document.getElementById("modeMarkdown").classList.toggle("hidden", currentMode !== "markdown");
+
+      if (currentMode === "card") renderCards();
+      if (currentMode === "preview") renderPreview();
+      if (currentMode === "markdown") {
+        document.getElementById("mdTextarea").value = generateMarkdown(getCurrentReport());
+      }
+    }
+
+    function renderAll() {
+      const report = getCurrentReport();
+      if (!report) return;
+      document.getElementById("reportTitle").value = report.title;
+      renderHistory(document.getElementById("searchInput").value);
+      renderTags();
+      renderCards();
+      renderPreview();
+      document.getElementById("mdTextarea").value = generateMarkdown(report);
+    }
+
+    document.querySelectorAll(".view-tab").forEach(tab => {
+      tab.onclick = () => switchMode(tab.dataset.mode);
+    });
+
+    document.getElementById("btnParseMdToCards").onclick = () => {
+      const mdText = document.getElementById("mdTextarea").value;
+      const parsed = parseMarkdownToItems(mdText);
+
+      if (!parsed.length) {
+        alert("未偵測到有效的 4 欄 Markdown 表格資料列。");
+        return;
+      }
+
+      const report = getCurrentReport();
+      report.items = parsed;
+      saveToStorage();
+      switchMode("card");
+      alert(`已成功解析 ${parsed.length} 筆工作項目為結構化卡片！`);
+    };
+
+    function normalizeImportedReports(rawData) {
+      const list = Array.isArray(rawData)
+        ? rawData
+        : Array.isArray(rawData?.reports)
+          ? rawData.reports
+          : rawData && typeof rawData === "object"
+            ? [rawData]
+            : [];
+
+      return list
+        .filter(entry => entry && typeof entry === "object")
+        .map((entry, index) => {
+          const title = entry.title || entry.week || entry.period || `匯入週報 ${index + 1}`;
+          const yearMatch = String(title).match(/\d{4}/);
+          const year = entry.year || (yearMatch ? yearMatch[0] : "2026");
+
+          let items = [];
+          if (Array.isArray(entry.items)) {
+            items = entry.items
+              .map(i => ({
+                owner: String(i?.owner || i?.person || i?.assignee || "承翰").trim(),
+                system: String(i?.system || i?.project || i?.category || "").trim(),
+                type: String(i?.type || i?.tag || "新增").trim() || "新增",
+                detail: String(i?.detail || i?.progress || i?.content || i?.desc || "")
+                  .replace(/<br\s*\/?>/gi, "\n")
+                  .trim()
+              }))
+              .filter(isMeaningfulTaskItem);
+          } else if (typeof entry.content === "string" || typeof entry.markdown === "string") {
+            items = parseMarkdownToItems(entry.content || entry.markdown);
+          }
+
+          return {
+            id: entry.id || `r-import-${Date.now()}-${index}`,
+            year: String(year),
+            title: String(title),
+            tags: Array.isArray(entry.tags)
+              ? entry.tags.map(t => String(t).trim()).filter(Boolean)
+              : [],
+            items
+          };
+        });
+    }
+
+    const jsonFileInput = document.getElementById("jsonFileInput");
+    document.getElementById("btnImportJson").onclick = () => {
+      jsonFileInput.value = "";
+      jsonFileInput.click();
+    };
+
+    jsonFileInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const parsedJson = JSON.parse(event.target.result);
+          const imported = normalizeImportedReports(parsedJson);
+
+          if (!imported.length) {
+            alert("JSON 檔案中沒有可用的週報資料。");
+            return;
+          }
+
+          const existingIds = new Set(reports.map(r => r.id));
+          imported.forEach((item, idx) => {
+            if (existingIds.has(item.id)) {
+              item.id = `r-import-${Date.now()}-${idx}`;
+            }
+          });
+
+          reports = [...imported, ...reports];
+          currentId = imported[0].id;
+          saveToStorage();
+          renderAll();
+          alert(`成功匯入 ${imported.length} 筆週報紀錄！`);
+        } catch (err) {
+          alert(`JSON 解析失敗：${err.message}`);
+        }
+      };
+      reader.readAsText(file, "utf-8");
+    };
+
+    document.getElementById("btnAddTask").onclick = () => {
+      const report = getCurrentReport();
+      const lastOwner = report.items.length ? report.items[report.items.length - 1].owner : "承翰";
+      report.items.push({ owner: lastOwner, system: "", type: "新增", detail: "1. " });
+      saveToStorage();
+      renderCards();
+    };
+
+    document.getElementById("btnNewReport").onclick = () => {
+      const today = new Date().toISOString().slice(0, 10).replace(/-/g, "/");
+      const newReport = {
+        id: "r-" + Date.now(),
+        year: "2026",
+        title: `${today} - 新週報`,
+        tags: [],
+        items: [{ owner: "承翰", system: "", type: "新增", detail: "1. " }]
+      };
+      reports.unshift(newReport);
+      currentId = newReport.id;
+      saveToStorage();
+      renderAll();
+    };
+
+    document.getElementById("reportTitle").oninput = (e) => {
+      getCurrentReport().title = e.target.value;
+      saveToStorage();
+    };
+
+    document.getElementById("searchInput").oninput = (e) => renderHistory(e.target.value);
+
+    document.getElementById("btnCopyMd").onclick = () => {
+      const md = generateMarkdown(getCurrentReport());
+      navigator.clipboard.writeText(md);
+      alert("已複製標準 Markdown 表格語法到剪貼簿！");
+    };
+
+    function downloadFile(filename, content, type) {
+      const blob = new Blob([content], { type });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      a.click();
+    }
+
+    document.getElementById("btnExportMd").onclick = () => {
+      const r = getCurrentReport();
+      downloadFile(`${r.title.replace(/[\/\s]/g, "_")}.md`, generateMarkdown(r), "text/markdown");
+    };
+
+    document.getElementById("btnExportJson").onclick = () => {
+      downloadFile(`weekly_backup_${new Date().toISOString().slice(0,10)}.json`, JSON.stringify(reports, null, 2), "application/json");
+    };
+
+    document.getElementById("themeToggle").onclick = () => {
+      const html = document.documentElement;
+      html.dataset.theme = html.dataset.theme === "dark" ? "light" : "dark";
+    };
+
+    renderAll();
+  </script>
+
+  <datalist id="typeOptions">
+    <option value="新增"></option>
+    <option value="調整"></option>
+    <option value="協助"></option>
+    <option value="維運"></option>
+    <option value="測試"></option>
+    <option value="備份"></option>
+    <option value="移轉"></option>
+  </datalist>
+</body>
+</html>
