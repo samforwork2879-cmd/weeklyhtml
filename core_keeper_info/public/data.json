@@ -1,0 +1,238 @@
+[
+  {
+    "id": 2829,
+    "name": "Bloat Oat",
+    "category": "Crops",
+    "description": "The Bloat Oat is an uncommon plant grown from Bloat Oat Seeds. It can also be found growing naturally in Azeos' Wilderness.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Bloat_Oat",
+    "image": "./images/Bloat_Oat.png"
+  },
+  {
+    "id": 1589,
+    "name": "Bomb Pepper",
+    "category": "Crops",
+    "description": "The Bomb Pepper is an uncommon plant grown from Bomb Pepper Seeds. It grows naturally in the Undergrounds and Clay Caves and also appears in crop-field scenes in Azeos' Wilderness.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Bomb_Pepper",
+    "image": "./images/Bomb_Pepper.png"
+  },
+  {
+    "id": 1591,
+    "name": "Carrock",
+    "category": "Crops",
+    "description": "The Carrock is an uncommon plant. Plant Carrock Seeds on tilled Stone Block ground to grow it.<ref name=\"ExplorersGuide38\">Explorer's Guide (1.3 Update), p. 38, “The Forgotten Ruins”. Fireshine Games.</ref> It can also be found growing naturally in the Forgotten Ruins.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Carrock",
+    "image": "./images/Carrock.png"
+  },
+  {
+    "id": 2831,
+    "name": "Coral Wood",
+    "category": "Crops",
+    "description": "Coral Wood is a red coral found naturally in the Sunken Sea.<ref name=\"ExplorersGuide46\">Explorer's Guide (1.3 Update), p. 46, “The Sunken Sea”. Fireshine Games.</ref> It serves as a crafting material and can also be grown from Coral Wood Seeds.__NOTOC__",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Coral_Wood",
+    "image": "./images/Coral_Wood.png"
+  },
+  {
+    "id": 1181,
+    "name": "Fiber",
+    "category": "Crops",
+    "description": "Fiber is a common crafting material used to craft equipment, furniture and decorations.<ref name=\"ExplorersGuide34\">Explorer's Guide (1.3 Update), p. 34, “The Clay Caves”. Fireshine Games.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Fiber",
+    "image": "./images/Fiber.png"
+  },
+  {
+    "id": 1684,
+    "name": "Glow Tulip",
+    "category": "Crops",
+    "description": "The Glow Tulip is an uncommon plant grown from Glow Tulip Seeds. It also grows naturally in the Undergrounds, Clay Caves and Azeos' Wilderness.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Glow_Tulip",
+    "image": "./images/Glow_Tulip.png"
+  },
+  {
+    "id": 3306,
+    "name": "Golden Bloat Oat",
+    "category": "Crops",
+    "description": "The Golden Bloat Oat is a rare plant and a golden version of the ordinary Bloat Oat. It has a 3% base chance to grow from Bloat Oat Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Bloat_Oat",
+    "image": "./images/Golden_Bloat_Oat.png"
+  },
+  {
+    "id": 3650,
+    "name": "Golden Heart Berry",
+    "category": "Crops",
+    "description": "The Golden Heart Berry is a rare plant and a golden version of the ordinary Heart Berry. It has a 3% base chance to grow from Heart Berry Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Heart_Berry",
+    "image": "./images/Golden_Heart_Berry.png"
+  },
+  {
+    "id": 3920,
+    "name": "Golden Grumpkin",
+    "category": "Crops",
+    "description": "The Golden Grumpkin is a rare plant and a golden version of the ordinary Grumpkin. It has a 3% base chance to grow from Grumpkin Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Grumpkin",
+    "image": "./images/Golden_Grumpkin.png"
+  },
+  {
+    "id": 3925,
+    "name": "Golden Glow Tulip",
+    "category": "Crops",
+    "description": "The Golden Glow Tulip is a rare plant and a golden version of the ordinary Glow Tulip. It has a 3% base chance to grow from Glow Tulip Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Glow_Tulip",
+    "image": "./images/Golden_Glow_Tulip.png"
+  },
+  {
+    "id": 3926,
+    "name": "Golden Carrock",
+    "category": "Crops",
+    "description": "The Golden Carrock is a rare plant and a golden version of the ordinary Carrock. It has a 3% base chance to grow from Carrock Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Carrock",
+    "image": "./images/Golden_Carrock.png"
+  },
+  {
+    "id": 3927,
+    "name": "Golden Bomb Pepper",
+    "category": "Crops",
+    "description": "The Golden Bomb Pepper is a rare plant and a golden version of the ordinary Bomb Pepper. It has a 3% base chance to grow from Bomb Pepper Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Bomb_Pepper",
+    "image": "./images/Golden_Bomb_Pepper.png"
+  },
+  {
+    "id": 3928,
+    "name": "Golden Puffungi",
+    "category": "Crops",
+    "description": "Golden Puffungi is a rare plant and a golden version of the ordinary Puffungi. It has a 3% base chance to grow from Puffungi Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Puffungi",
+    "image": "./images/Golden_Puffungi.png"
+  },
+  {
+    "id": 3929,
+    "name": "Golden Pewpaya",
+    "category": "Crops",
+    "description": "The Golden Pewpaya is a rare plant and a golden version of the ordinary Pewpaya. It has a 3% base chance to grow from Pewpaya Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Pewpaya",
+    "image": "./images/Golden_Pewpaya.png"
+  },
+  {
+    "id": 3930,
+    "name": "Golden Pinegrapple",
+    "category": "Crops",
+    "description": "The Golden Pinegrapple is a rare plant and a golden version of the ordinary Pinegrapple. It has a 3% base chance to grow from Pinegrapple Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Pinegrapple",
+    "image": "./images/Golden_Pinegrapple.png"
+  },
+  {
+    "id": 6607,
+    "name": "Golden Sunrice",
+    "category": "Crops",
+    "description": "Golden Sunrice is a rare plant and a golden version of the ordinary Sunrice. It has a 3% base chance to grow from Sunrice Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Sunrice",
+    "image": "./images/Golden_Sunrice.png"
+  },
+  {
+    "id": 6608,
+    "name": "Golden Lunacorn",
+    "category": "Crops",
+    "description": "The Golden Lunacorn is a rare plant and a golden version of the ordinary Lunacorn. It has a 3% base chance to grow from Lunacorn Seeds. For seeds planted by the player, Expert gardener adds 3% per talent point, raising the chance to 18% at five points. Automated planting uses the 3% base chance. Whether the crop will be golden is decided when the seed is planted.<ref name=\"golden-crop-planting\">Core Keeper (1.3.0.6), golden-crop planting chances.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Golden_Lunacorn",
+    "image": "./images/Golden_Lunacorn.png"
+  },
+  {
+    "id": 6609,
+    "name": "Gleam Wood",
+    "category": "Crops",
+    "description": "Gleam Wood is crystallized wood used as a crafting material. It grows naturally in the Shimmering Frontier.<ref name=\"ExplorersGuide54\">Explorer's Guide (1.3 Update), p. 54, “The Shimmering Frontier”. Fireshine Games.</ref> It can also be grown using Gleam Wood Seeds.",
+    "stats": {
+      "類型 (Type)": "Crafting material / Light source"
+    },
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Gleam_Wood",
+    "image": "./images/Gleam_Wood.png"
+  },
+  {
+    "id": 1590,
+    "name": "Heart Berry",
+    "category": "Crops",
+    "description": "The Heart Berry is a common plant grown from Heart Berry Seeds. It grows naturally in the Undergrounds and Clay Caves and also appears in crop-field scenes in Azeos' Wilderness.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Heart_Berry",
+    "image": "./images/Heart_Berry.png"
+  },
+  {
+    "id": 3918,
+    "name": "Grumpkin",
+    "category": "Crops",
+    "description": "The Grumpkin is an uncommon plant grown from Grumpkin Seeds. Its seeds can be obtained by opening Samhain Goodie Bags.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Grumpkin",
+    "image": "./images/Grumpkin.png"
+  },
+  {
+    "id": 6606,
+    "name": "Lunacorn",
+    "category": "Crops",
+    "description": "The Lunacorn is an uncommon plant grown from Lunacorn Seeds. It can also be found growing naturally in the Shimmering Frontier.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Lunacorn",
+    "image": "./images/Lunacorn.png"
+  },
+  {
+    "id": 2849,
+    "name": "Pewpaya",
+    "category": "Crops",
+    "description": "The Pewpaya is an uncommon plant grown from Pewpaya Seeds. It can also be found growing naturally in the Sunken Sea.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Pewpaya",
+    "image": "./images/Pewpaya.png"
+  },
+  {
+    "id": 2850,
+    "name": "Pinegrapple",
+    "category": "Crops",
+    "description": "The Pinegrapple is an uncommon plant grown from Pinegrapple Seeds. It can also be found growing naturally in the Sunken Sea. Its bright blue fruit has an unusual shape.<ref name=\"ExplorersGuide47\">Explorer's Guide (1.3 Update), p. 47, “The Sunken Sea”. Fireshine Games.</ref>",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Pinegrapple",
+    "image": "./images/Pinegrapple.png"
+  },
+  {
+    "id": 1715,
+    "name": "Puffungi",
+    "category": "Crops",
+    "description": "Puffungi is an uncommon plant grown from Puffungi Seeds. It can also be found growing naturally in the Mold Dungeon.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Puffungi",
+    "image": "./images/Puffungi.png"
+  },
+  {
+    "id": 6605,
+    "name": "Sunrice",
+    "category": "Crops",
+    "description": "Sunrice is an uncommon plant grown from Sunrice Seeds. It is a pink-and-gold grain.<ref name=\"ExplorersGuide55\">Explorer's Guide (1.3 Update), p. 55, “The Shimmering Frontier”. Fireshine Games.</ref> It can also be found growing naturally in the Shimmering Frontier.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Sunrice",
+    "image": "./images/Sunrice.png"
+  },
+  {
+    "id": 411,
+    "name": "Wood",
+    "category": "Crops",
+    "description": "Wood is a crafting material found naturally in the Undergrounds, Clay Caves and Azeos' Wilderness. It can also be grown using Root Seeds.",
+    "stats": {},
+    "wikiUrl": "https://core-keeper.fandom.com/wiki/Wood",
+    "image": "./images/Wood.png"
+  }
+]

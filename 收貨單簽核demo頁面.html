@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>收貨單簽核 - Tailwind 版</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    @layer base {
+      body {
+        font-family: "Microsoft JhengHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+    }
+    .seal-stamp {
+      transform: rotate(-6deg);
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 text-sm antialiased">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-white border-b border-slate-200 shadow-2xs">
+    <div class="max-w-full mx-auto px-5 h-12 flex items-center justify-between gap-4">
+      <a href="#" class="flex items-center gap-2 font-bold text-base text-emerald-800 tracking-wide">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-800 text-white text-xs font-bold">
+          驗
+        </span>
+        <span>收貨單簽核</span>
+      </a>
+
+      <div class="flex items-center gap-4 text-xs text-slate-600">
+        <a href="#" class="hover:text-emerald-800 transition">簽核動態</a>
+        <a href="#" class="hover:text-emerald-800 transition">問題回報</a>
+        <span class="h-3.5 w-px bg-slate-200"></span>
+        <span class="px-2.5 py-1 rounded-md bg-slate-100 border border-slate-200 text-slate-700 font-medium">
+          陳翰融
+        </span>
+        <button type="button" class="px-2.5 py-1 rounded-md border border-slate-300 text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+          登出
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主內容區 -->
+  <main class="max-w-full mx-auto px-5 py-3.5 space-y-3">
+
+    <!-- 頁面標題與低調聯柏提醒 -->
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-baseline gap-2">
+        <h1 class="text-base font-bold text-slate-900">收貨單一覽</h1>
+        <span class="text-xs text-slate-500">｜查詢與簽核作業</span>
+      </div>
+
+      <div class="inline-flex items-center gap-2 bg-white border border-slate-200 rounded-full px-3.5 py-1 shadow-2xs text-xs">
+        <span class="text-slate-600">
+          聯柏收貨單 更新 / 待簽：
+          <strong class="text-slate-900">0</strong> / <strong class="text-rose-600">2</strong>
+        </span>
+        <a href="#" class="font-semibold text-emerald-800 hover:text-emerald-600 transition">
+          前往簽核 →
+        </a>
+      </div>
+    </div>
+
+    <!-- 搜尋條件與狀態篩選卡片 -->
+    <section class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-2xs">
+      <form id="searchForm" class="space-y-2.5">
+        <!-- 第一排：核心條件 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5">
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">收貨單編號</label>
+            <input type="text" id="filterReceiptNo" placeholder="支援模糊搜尋..."
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">交易編號</label>
+            <input type="text" id="filterTradeNo" placeholder="支援模糊搜尋..."
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">倉別</label>
+            <select id="filterWarehouse"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition">
+              <option value="">(全選倉別)</option>
+              <option value="84 翔容倉">84 翔容倉</option>
+              <option value="53 台中三井倉">53 台中三井倉</option>
+              <option value="55 林口兆信倉">55 林口兆信倉</option>
+              <option value="88 桃園總倉">88 桃園總倉</option>
+              <option value="01 中壢總倉">01 中壢總倉</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-2">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">課別</label>
+            <select id="filterDept"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition">
+              <option value="">(全選課別)</option>
+              <option value="酒品課">酒品課</option>
+              <option value="休閒食品課">休閒食品課</option>
+              <option value="妝品課">妝品課</option>
+              <option value="生活用品課">生活用品課</option>
+              <option value="休閒飲品課">休閒飲品課</option>
+              <option value="行銷一課">行銷一課</option>
+            </select>
+          </div>
+
+          <div class="md:col-span-4">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">驗收日期區間</label>
+            <div class="flex items-center gap-1.5">
+              <input type="date" id="filterDateStart" value="2026-11-03"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+              <span class="text-slate-400 text-xs">~</span>
+              <input type="date" id="filterDateEnd" value="2026-12-03"
+                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-800 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+            </div>
+          </div>
+        </div>
+
+        <!-- 第二排：商品條件與操作按鈕 -->
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-2.5 items-end">
+          <div class="md:col-span-3">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">商品代號</label>
+            <input type="text" id="filterSkuCode" placeholder="輸入商品代號 (支援模糊搜尋)"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+          </div>
+
+          <div class="md:col-span-5">
+            <label class="block text-xs font-semibold text-slate-500 mb-1">商品名稱</label>
+            <input type="text" id="filterSkuName" placeholder="輸入商品名稱 (支援模糊搜尋)"
+              class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition" />
+          </div>
+
+          <div class="md:col-span-4 flex justify-end gap-2">
+            <button type="button" id="btnReset"
+              class="px-3.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-600 hover:bg-slate-50 transition cursor-pointer">
+              重設
+            </button>
+            <button type="submit"
+              class="px-5 py-1.5 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-semibold shadow-2xs transition cursor-pointer">
+              查詢
+            </button>
+          </div>
+        </div>
+
+        <hr class="border-slate-100" />
+
+        <!-- 第三排：狀態膠囊與每頁筆數 -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-xs font-semibold text-slate-500 mr-1">簽核狀態：</span>
+
+            <button type="button" data-status="資料更新"
+              class="status-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer">
+              <span>資料更新</span>
+              <span class="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[11px] font-semibold">1</span>
+            </button>
+
+            <button type="button" data-status="待簽"
+              class="status-pill active inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border border-emerald-700 bg-emerald-50 text-emerald-900 transition cursor-pointer">
+              <span>待簽</span>
+              <span id="pendingBadgeCount" class="px-1.5 py-0.2 rounded-full bg-emerald-700 text-white text-[11px] font-semibold">3</span>
+            </button>
+
+            <button type="button" data-status="核准"
+              class="status-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer">
+              <span>核准</span>
+            </button>
+
+            <button type="button" data-status="結案"
+              class="status-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer">
+              <span>結案</span>
+            </button>
+
+            <button type="button" data-status="駁回"
+              class="status-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer">
+              <span>駁回</span>
+            </button>
+
+            <button type="button" data-status="免簽"
+              class="status-pill inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border border-slate-300 bg-white text-slate-600 hover:border-slate-400 transition cursor-pointer">
+              <span>免簽</span>
+            </button>
+          </div>
+
+          <div class="flex items-center gap-1.5 text-xs text-slate-500">
+            <span>每頁顯示：</span>
+            <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden" id="pageSizeGroup">
+              <button type="button" data-size="10" class="page-size-btn px-2.5 py-1 bg-slate-800 text-white font-semibold cursor-pointer">10</button>
+              <button type="button" data-size="25" class="page-size-btn px-2.5 py-1 bg-white text-slate-600 hover:bg-slate-50 border-l border-slate-300 cursor-pointer">25</button>
+              <button type="button" data-size="50" class="page-size-btn px-2.5 py-1 bg-white text-slate-600 hover:bg-slate-50 border-l border-slate-300 cursor-pointer">50</button>
+            </div>
+            <span>筆</span>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <!-- 動態批次列印操作列（勾選時顯示） -->
+    <div id="batchPrintBar" class="hidden items-center justify-between bg-emerald-50 border border-emerald-300 rounded-xl px-4 py-2 shadow-2xs">
+      <div class="flex items-center gap-3 text-xs">
+        <span class="font-semibold text-slate-800">
+          已選取 <span id="selectedCountText" class="text-emerald-800 font-bold text-sm mx-0.5">0</span> 筆收貨單準備列印
+        </span>
+        <button type="button" id="btnClearSelection" class="text-slate-500 hover:text-slate-800 underline cursor-pointer">
+          取消全選
+        </button>
+      </div>
+      <button type="button" id="btnExecuteBatchPrint"
+        class="px-3.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold shadow-2xs transition cursor-pointer">
+        批次列印選取項目
+      </button>
+    </div>
+
+    <!-- 主資料表格卡片 -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-2xs overflow-hidden">
+      <div class="overflow-x-auto max-h-[calc(100vh-310px)]">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead class="sticky top-0 z-10 bg-emerald-800 text-white">
+            <tr>
+              <th class="py-3 px-3 text-center font-semibold w-16">項次</th>
+              <th class="py-3 px-3 font-semibold w-36">收貨單編號</th>
+              <th class="py-3 px-3 font-semibold w-44">倉庫</th>
+              <th class="py-3 px-3 font-semibold w-28">品檢員</th>
+              <th class="py-3 px-3 font-semibold w-32">交易編號</th>
+              <th class="py-3 px-3 font-semibold w-32">驗收日期</th>
+              <th class="py-3 px-3 text-center font-semibold w-28">簽核狀態</th>
+              <th class="py-3 px-3 text-center font-semibold w-28">明細與簽核</th>
+              <th class="py-3 px-3 text-center font-semibold w-24">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                  <input type="checkbox" id="checkAllPrint" class="w-3.5 h-3.5 rounded accent-emerald-500 cursor-pointer" />
+                  <span>列印</span>
+                </label>
+              </th>
+            </tr>
+          </thead>
+          <tbody id="receiptTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+
+      <!-- 表尾分頁列 -->
+      <div class="bg-white border-t border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div id="paginationInfo">顯示第 1 至 10 筆，共 3 筆資料</div>
+        <div id="paginationControls" class="flex items-center gap-1"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 遮罩層 -->
+  <div id="drawerBackdrop" onclick="closeDetailDrawer()"
+    class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-[1px] hidden transition-opacity"></div>
+
+  <!-- 右側滑出抽屜：收貨單明細與連續簽核 -->
+  <aside id="detailDrawer"
+    class="fixed top-0 right-0 z-50 h-screen w-full max-w-[880px] bg-white shadow-2xl border-l border-slate-200 flex flex-col translate-x-full transition-transform duration-200 ease-out">
+
+    <!-- 抽屜頂部列 -->
+    <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2.5">
+        <span class="text-xs font-semibold text-slate-500">收貨單編號：</span>
+        <h2 id="drawerReceiptNo" class="text-base font-bold text-slate-900">I115110066</h2>
+        <span id="drawerStatusBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold">待簽</span>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <!-- 上一筆 / 下一筆 切換組 -->
+        <div class="inline-flex items-center gap-1.5 bg-white border border-slate-300 rounded-lg px-2 py-1 shadow-2xs">
+          <button type="button" id="btnPrevReceipt" onclick="navigateReceipt(-1)"
+            class="px-2 py-0.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+            ← 上一筆
+          </button>
+          <span id="drawerIndexIndicator" class="px-1.5 text-xs font-semibold text-slate-500">1 / 3</span>
+          <button type="button" id="btnNextReceipt" onclick="navigateReceipt(1)"
+            class="px-2 py-0.5 rounded text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+            下一筆 →
+          </button>
+        </div>
+
+        <button type="button" onclick="closeDetailDrawer()"
+          class="w-7 h-7 rounded-lg flex items-center justify-center text-slate-500 hover:bg-slate-200/70 hover:text-slate-800 transition cursor-pointer"
+          title="關閉">
+          ✕
+        </button>
+      </div>
+    </div>
+
+    <!-- 抽屜內容捲動區 -->
+    <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+      <!-- 簽核提示訊息 -->
+      <div id="drawerFeedbackAlert" class="hidden rounded-lg bg-emerald-50 border border-emerald-200 px-3.5 py-2 text-xs font-medium text-emerald-900"></div>
+
+      <!-- 單據表頭欄位 -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs">
+        <div>
+          <span class="block text-slate-500 mb-0.5">入庫倉庫</span>
+          <strong id="drawerWarehouse" class="text-slate-900 font-semibold">84 翔容倉</strong>
+        </div>
+        <div>
+          <span class="block text-slate-500 mb-0.5">品檢人員</span>
+          <strong id="drawerInspector" class="text-slate-900 font-semibold">李俊霆</strong>
+        </div>
+        <div>
+          <span class="block text-slate-500 mb-0.5">交易編號</span>
+          <strong id="drawerTradeNo" class="text-slate-900 font-mono font-semibold">I26BB991</strong>
+        </div>
+        <div>
+          <span class="block text-slate-500 mb-0.5">驗收日期</span>
+          <strong id="drawerDate" class="text-slate-900 font-semibold">0115/11/03</strong>
+        </div>
+      </div>
+
+      <!-- 1. 收貨單明細 -->
+      <div>
+        <div class="flex items-baseline justify-between mb-1.5">
+          <h3 class="text-xs font-bold text-slate-800">收貨單明細</h3>
+          <span class="text-[11px] text-slate-400">（狀況別數量以最小單位呈現）</span>
+        </div>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-center border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="py-2 px-2 font-semibold">明細序號</th>
+                <th class="py-2 px-2 font-semibold">商品</th>
+                <th class="py-2 px-2 text-left font-semibold">商品名稱</th>
+                <th class="py-2 px-2 font-semibold">商品規格</th>
+                <th class="py-2 px-2 font-semibold">儲位</th>
+                <th class="py-2 px-2 font-semibold">批號</th>
+                <th class="py-2 px-2 font-semibold">數量</th>
+                <th class="py-2 px-2 font-semibold">毀損</th>
+                <th class="py-2 px-2 font-semibold">檢驗</th>
+                <th class="py-2 px-2 font-semibold">短少</th>
+                <th class="py-2 px-2 font-semibold">其他</th>
+              </tr>
+            </thead>
+            <tbody id="drawerSkuBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 2. 各層級備註 -->
+      <div>
+        <h3 class="text-xs font-bold text-slate-800 mb-1.5">各層級備註</h3>
+        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-slate-100 text-slate-700 border-b border-slate-200">
+              <tr>
+                <th class="py-2 px-2.5 text-center font-semibold w-20">簽核層級</th>
+                <th class="py-2 px-2.5 font-semibold w-24">簽核人員</th>
+                <th class="py-2 px-2.5 text-center font-semibold w-24">簽核狀態</th>
+                <th class="py-2 px-2.5 font-semibold">備註</th>
+                <th class="py-2 px-2.5 font-semibold w-44">簽核時間</th>
+              </tr>
+            </thead>
+            <tbody id="drawerLevelBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. 簽章區 -->
+      <div>
+        <h3 class="text-xs font-bold text-slate-800 mb-1.5">簽章</h3>
+        <div id="drawerStampsGrid" class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center"></div>
+      </div>
+
+      <!-- 4. 本次簽核意見與自動跳轉設定 -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <label for="signComment" class="text-xs font-bold text-slate-800">
+            簽核備註意見 <span class="font-normal text-slate-500">（駁回時必填）</span>
+          </label>
+          <label class="inline-flex items-center gap-1.5 text-xs text-slate-600 cursor-pointer select-none">
+            <input type="checkbox" id="autoNextAfterSign" checked class="w-3.5 h-3.5 rounded accent-emerald-700 cursor-pointer" />
+            <span>簽核後自動跳下一筆</span>
+          </label>
+        </div>
+        <textarea id="signComment" rows="2" placeholder="請輸入本次簽核備註..."
+          class="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-emerald-700 focus:ring-2 focus:ring-emerald-700/15 outline-none transition"></textarea>
+      </div>
+    </div>
+
+    <!-- 抽屜底部固定列 -->
+    <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btnPrevReceiptFooter" onclick="navigateReceipt(-1)"
+          class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+          ← 上一筆
+        </button>
+        <button type="button" id="btnNextReceiptFooter" onclick="navigateReceipt(1)"
+          class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 disabled:pointer-events-none cursor-pointer">
+          下一筆 →
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button type="button" onclick="handleSignAction('駁回')"
+          class="px-3.5 py-1.5 rounded-lg border border-rose-300 bg-white text-xs font-semibold text-rose-600 hover:bg-rose-50 transition cursor-pointer">
+          駁回
+        </button>
+        <button type="button" onclick="handleSignAction('核准')"
+          class="px-5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white shadow-2xs transition cursor-pointer">
+          核准
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- 批次列印預覽 Modal -->
+  <div id="printModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">批次列印確認</h3>
+        <button type="button" onclick="closePrintModal()" class="text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+      </div>
+      <div class="p-4 space-y-2">
+        <p class="text-xs text-slate-500">即將產生以下收貨單的列印報表：</p>
+        <div id="printListContainer" class="flex flex-wrap gap-1.5 p-2.5 rounded-lg bg-slate-50 border border-slate-200"></div>
+      </div>
+      <div class="px-4 py-2.5 bg-slate-50 border-t border-slate-200 flex justify-end gap-2">
+        <button type="button" onclick="closePrintModal()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-600 hover:bg-slate-100 cursor-pointer">
+          取消
+        </button>
+        <button type="button" onclick="window.print()" class="px-4 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-xs font-semibold text-white cursor-pointer">
+          開始列印
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const mockReceipts = [
+      {
+        id: 2628,
+        receiptNo: "I115110066",
+        warehouse: "84 翔容倉",
+        inspector: "李俊霆",
+        tradeNo: "I26BB991",
+        date: "0115/11/03",
+        status: "待簽",
+        dept: "酒品課",
+        items: [
+          { seq: 1, code: "S0186", name: "百威啤酒610ML瓶", spec: "1箱/12瓶", loc: "B014", batch: "20261012", qty: "1559/0", damage: 0, inspect: 0, short: 0, other: 0 },
+          { seq: 2, code: "S0186", name: "百威啤酒610ML瓶", spec: "1箱/12瓶", loc: "C001", batch: "20261012", qty: "16/0", damage: 0, inspect: 0, short: 0, other: 0 }
+        ],
+        levels: [
+          { level: 1, approver: "陳翰融", status: "核准", note: "", time: "2026/11/4 上午 11:23:30" },
+          { level: 2, approver: "曾萩嬋", status: "核准", note: "", time: "2026/11/6 下午 05:16:05" },
+          { level: 3, approver: "許淑貞", status: "核准", note: "", time: "2026/11/10 下午 02:12:47" },
+          { level: 4, approver: "邱玟茜", status: "待簽", note: "", time: "" }
+        ],
+        stamps: [
+          { dept: "物流課", surname: "陳", given: "翰融", date: "2026.11.04" },
+          { dept: "關務課", surname: "曾", given: "萩嬋", date: "2026.11.06" },
+          { dept: "產品 / 採購課", surname: "許", given: "淑貞", date: "2026.11.10" },
+          { dept: "會計課", surname: "", given: "", date: "" }
+        ]
+      },
+      {
+        id: 2629,
+        receiptNo: "I115120018",
+        warehouse: "84 翔容倉",
+        inspector: "李俊霆",
+        tradeNo: "I26BB1077",
+        date: "0115/12/02",
+        status: "待簽",
+        dept: "休閒食品課",
+        items: [
+          { seq: 1, code: "1029384", name: "經典原味洋芋片家庭號", spec: "1箱/24包", loc: "A012", batch: "20270815", qty: "120/0", damage: 0, inspect: 0, short: 0, other: 0 },
+          { seq: 2, code: "1029385", name: "海苔鹽味洋芋片", spec: "1箱/24包", loc: "A013", batch: "20270820", qty: "80/0", damage: 1, inspect: 0, short: 0, other: 0 }
+        ],
+        levels: [
+          { level: 1, approver: "陳翰融", status: "核准", note: "數量核對無誤", time: "2026/12/2 上午 09:15:10" },
+          { level: 2, approver: "曾萩嬋", status: "待簽", note: "", time: "" }
+        ],
+        stamps: [
+          { dept: "物流課", surname: "陳", given: "翰融", date: "2026.12.02" },
+          { dept: "關務課", surname: "", given: "", date: "" },
+          { dept: "產品 / 採購課", surname: "", given: "", date: "" },
+          { dept: "會計課", surname: "", given: "", date: "" }
+        ]
+      },
+      {
+        id: 2630,
+        receiptNo: "I115120021",
+        warehouse: "53 台中三井倉",
+        inspector: "紀美燕",
+        tradeNo: "I26BB1083",
+        date: "0115/12/02",
+        status: "待簽",
+        dept: "妝品課",
+        items: [
+          { seq: 1, code: "3058821", name: "玻尿酸保濕修護面膜 5入", spec: "1箱/30盒", loc: "T105", batch: "20281130", qty: "60/0", damage: 0, inspect: 2, short: 0, other: 0 }
+        ],
+        levels: [
+          { level: 1, approver: "陳翰融", status: "核准", note: "", time: "2026/12/2 下午 01:40:00" },
+          { level: 2, approver: "邱玟茜", status: "待簽", note: "", time: "" }
+        ],
+        stamps: [
+          { dept: "物流課", surname: "陳", given: "翰融", date: "2026.12.02" },
+          { dept: "關務課", surname: "", given: "", date: "" },
+          { dept: "產品 / 採購課", surname: "", given: "", date: "" },
+          { dept: "會計課", surname: "", given: "", date: "" }
+        ]
+      },
+      {
+        id: 2627,
+        receiptNo: "I115120015",
+        warehouse: "01 中壢總倉",
+        inspector: "陳建宏",
+        tradeNo: "I26BB1060",
+        date: "0115/12/01",
+        status: "資料更新",
+        dept: "休閒飲品課",
+        items: [
+          { seq: 1, code: "2041150", name: "美式黑咖啡 500ml", spec: "1箱/24瓶", loc: "Z020", batch: "20270701", qty: "120/0", damage: 0, inspect: 0, short: 0, other: 0 }
+        ],
+        levels: [
+          { level: 1, approver: "陳翰融", status: "資料更新", note: "來源單據已更新，請重新確認", time: "2026/12/1 上午 10:05:22" }
+        ],
+        stamps: [
+          { dept: "物流課", surname: "", given: "", date: "" },
+          { dept: "關務課", surname: "", given: "", date: "" },
+          { dept: "產品 / 採購課", surname: "", given: "", date: "" },
+          { dept: "會計課", surname: "", given: "", date: "" }
+        ]
+      }
+    ];
+
+    let selectedStatuses = new Set(["待簽"]);
+    let selectedForPrint = new Set();
+    let pageSize = 10;
+    let currentPage = 1;
+    let currentViewingReceiptNo = null;
+    let isDrawerOpen = false;
+
+    function getStatusBadgeHtml(status) {
+      const styles = {
+        "待簽": "bg-amber-100 text-amber-800 border border-amber-200",
+        "資料更新": "bg-rose-100 text-rose-700 border border-rose-200",
+        "核准": "bg-emerald-100 text-emerald-800 border border-emerald-200",
+        "結案": "bg-slate-200 text-slate-700 border border-slate-300",
+        "駁回": "bg-zinc-800 text-white",
+        "免簽": "bg-sky-100 text-sky-800 border border-sky-200"
+      };
+      return `<span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${styles[status] || 'bg-slate-100 text-slate-700'}">${status}</span>`;
+    }
+
+    function getFilteredData() {
+      const rNo = document.getElementById("filterReceiptNo").value.trim().toLowerCase();
+      const tNo = document.getElementById("filterTradeNo").value.trim().toLowerCase();
+      const wh = document.getElementById("filterWarehouse").value;
+      const dept = document.getElementById("filterDept").value;
+
+      return mockReceipts.filter(item => {
+        if (selectedStatuses.size > 0 && !selectedStatuses.has(item.status)) return false;
+        if (rNo && !item.receiptNo.toLowerCase().includes(rNo)) return false;
+        if (tNo && !item.tradeNo.toLowerCase().includes(tNo)) return false;
+        if (wh && item.warehouse !== wh) return false;
+        if (dept && item.dept !== dept) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const filtered = getFilteredData();
+      const total = filtered.length;
+      const totalPages = Math.max(1, Math.ceil(total / pageSize));
+      if (currentPage > totalPages) currentPage = totalPages;
+
+      const startIdx = (currentPage - 1) * pageSize;
+      const pageItems = filtered.slice(startIdx, startIdx + pageSize);
+      const tbody = document.getElementById("receiptTableBody");
+
+      if (pageItems.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-10 text-center text-slate-400">查無符合條件的收貨單資料</td></tr>`;
+      } else {
+        tbody.innerHTML = pageItems.map(item => {
+          const isChecked = selectedForPrint.has(item.receiptNo);
+          const isViewing = currentViewingReceiptNo === item.receiptNo;
+          const rowClass = isViewing
+            ? "bg-emerald-50/90 ring-1 ring-inset ring-emerald-700"
+            : isChecked
+              ? "bg-emerald-50/50"
+              : "hover:bg-slate-50";
+
+          return `
+            <tr class="${rowClass} transition-colors">
+              <td class="py-2.5 px-3 text-center text-slate-500">${item.id}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-900">${item.receiptNo}</td>
+              <td class="py-2.5 px-3 text-slate-700">${item.warehouse}</td>
+              <td class="py-2.5 px-3 text-slate-700">${item.inspector}</td>
+              <td class="py-2.5 px-3 font-mono text-slate-700">${item.tradeNo}</td>
+              <td class="py-2.5 px-3 text-slate-700">${item.date}</td>
+              <td class="py-2.5 px-3 text-center">${getStatusBadgeHtml(item.status)}</td>
+              <td class="py-2.5 px-3 text-center">
+                <button type="button" onclick="openDetailDrawer('${item.receiptNo}')"
+                  class="px-2.5 py-1 rounded-md border border-emerald-700 text-emerald-800 hover:bg-emerald-700 hover:text-white text-xs font-medium transition cursor-pointer">
+                  檢視
+                </button>
+              </td>
+              <td class="py-2.5 px-3 text-center">
+                <input type="checkbox" value="${item.receiptNo}" ${isChecked ? 'checked' : ''}
+                  class="print-checkbox w-3.5 h-3.5 rounded accent-emerald-700 cursor-pointer" />
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const showStart = total === 0 ? 0 : startIdx + 1;
+      const showEnd = Math.min(startIdx + pageSize, total);
+      document.getElementById("paginationInfo").textContent = `顯示第 ${showStart} 至 ${showEnd} 筆，共 ${total} 筆資料`;
+
+      let pagHtml = "";
+      for (let i = 1; i <= totalPages; i++) {
+        const activeCls = i === currentPage
+          ? "bg-emerald-800 text-white border-emerald-800"
+          : "bg-white text-slate-600 border-slate-300 hover:bg-slate-50";
+        pagHtml += `<button type="button" onclick="goToPage(${i})" class="px-2.5 py-1 rounded border text-xs font-medium cursor-pointer ${activeCls}">${i}</button>`;
+      }
+      document.getElementById("paginationControls").innerHTML = pagHtml;
+
+      syncCheckAllState(pageItems);
+      updateBatchPrintBar();
+    }
+
+    function goToPage(page) {
+      currentPage = page;
+      renderTable();
+    }
+
+    function syncCheckAllState(pageItems) {
+      const checkAll = document.getElementById("checkAllPrint");
+      if (pageItems.length === 0) {
+        checkAll.checked = false;
+        return;
+      }
+      checkAll.checked = pageItems.every(item => selectedForPrint.has(item.receiptNo));
+    }
+
+    function updateBatchPrintBar() {
+      const bar = document.getElementById("batchPrintBar");
+      const count = selectedForPrint.size;
+      document.getElementById("selectedCountText").textContent = count;
+      if (count > 0) {
+        bar.classList.remove("hidden");
+        bar.classList.add("flex");
+      } else {
+        bar.classList.add("hidden");
+        bar.classList.remove("flex");
+      }
+    }
+
+    function renderDrawerContent(receiptNo, feedbackMsg = "") {
+      const filtered = getFilteredData();
+      const idx = filtered.findIndex(r => r.receiptNo === receiptNo);
+      const item = idx >= 0 ? filtered[idx] : mockReceipts.find(r => r.receiptNo === receiptNo);
+      if (!item) return;
+
+      currentViewingReceiptNo = item.receiptNo;
+
+      document.getElementById("drawerReceiptNo").textContent = item.receiptNo;
+      const badge = document.getElementById("drawerStatusBadge");
+      badge.outerHTML = `<span id="drawerStatusBadge">${getStatusBadgeHtml(item.status)}</span>`;
+
+      document.getElementById("drawerWarehouse").textContent = item.warehouse;
+      document.getElementById("drawerInspector").textContent = item.inspector;
+      document.getElementById("drawerTradeNo").textContent = item.tradeNo;
+      document.getElementById("drawerDate").textContent = item.date;
+      document.getElementById("signComment").value = "";
+
+      const alertBox = document.getElementById("drawerFeedbackAlert");
+      if (feedbackMsg) {
+        alertBox.textContent = feedbackMsg;
+        alertBox.classList.remove("hidden");
+      } else {
+        alertBox.classList.add("hidden");
+      }
+
+      const canPrev = idx > 0;
+      const canNext = idx >= 0 && idx < filtered.length - 1;
+      document.getElementById("drawerIndexIndicator").textContent = idx >= 0 ? `${idx + 1} / ${filtered.length}` : "-";
+      document.getElementById("btnPrevReceipt").disabled = !canPrev;
+      document.getElementById("btnNextReceipt").disabled = !canNext;
+      document.getElementById("btnPrevReceiptFooter").disabled = !canPrev;
+      document.getElementById("btnNextReceiptFooter").disabled = !canNext;
+
+      // 1. 收貨單明細
+      document.getElementById("drawerSkuBody").innerHTML = item.items.map(sku => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-2 text-slate-600">${sku.seq}</td>
+          <td class="py-2 px-2 font-mono text-slate-700">${sku.code}</td>
+          <td class="py-2 px-2 text-left font-medium text-slate-900">${sku.name}</td>
+          <td class="py-2 px-2 text-slate-600">${sku.spec}</td>
+          <td class="py-2 px-2 font-mono text-slate-700">${sku.loc}</td>
+          <td class="py-2 px-2 font-mono text-slate-700">${sku.batch}</td>
+          <td class="py-2 px-2 font-semibold text-emerald-800">${sku.qty}</td>
+          <td class="py-2 px-2 text-slate-600">${sku.damage}</td>
+          <td class="py-2 px-2 text-slate-600">${sku.inspect}</td>
+          <td class="py-2 px-2 text-slate-600">${sku.short}</td>
+          <td class="py-2 px-2 text-slate-600">${sku.other}</td>
+        </tr>
+      `).join("");
+
+      // 2. 各層級備註
+      document.getElementById("drawerLevelBody").innerHTML = item.levels.map(lv => `
+        <tr class="hover:bg-slate-50">
+          <td class="py-2 px-2.5 text-center font-medium text-slate-700">${lv.level}</td>
+          <td class="py-2 px-2.5 text-slate-800">${lv.approver}</td>
+          <td class="py-2 px-2.5 text-center">${getStatusBadgeHtml(lv.status)}</td>
+          <td class="py-2 px-2.5 text-slate-600">${lv.note || "—"}</td>
+          <td class="py-2 px-2.5 text-slate-500">${lv.time || "—"}</td>
+        </tr>
+      `).join("");
+
+      // 3. 簽章區
+      document.getElementById("drawerStampsGrid").innerHTML = item.stamps.map(st => {
+        const hasStamp = Boolean(st.surname);
+        return `
+          <div>
+            <div class="text-xs font-semibold text-slate-500 mb-1">${st.dept}</div>
+            <div class="h-24 rounded-xl border border-slate-200 bg-white flex items-center justify-center p-2">
+              ${hasStamp ? `
+                <div class="seal-stamp w-16 h-16 rounded-full border-2 border-rose-600 text-rose-600 bg-rose-50/40 flex flex-col items-center justify-center font-bold leading-tight">
+                  <span class="text-xs tracking-widest">${st.surname}</span>
+                  <span class="text-[9px] border-y border-rose-600 px-1 my-0.5">${st.date}</span>
+                  <span class="text-xs tracking-widest">${st.given}</span>
+                </div>
+              ` : `<span class="text-xs text-slate-400">尚未簽章</span>`}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      if (idx >= 0) {
+        currentPage = Math.floor(idx / pageSize) + 1;
+      }
+      renderTable();
+    }
+
+    function openDetailDrawer(receiptNo) {
+      isDrawerOpen = true;
+      document.getElementById("drawerBackdrop").classList.remove("hidden");
+      const drawer = document.getElementById("detailDrawer");
+      drawer.classList.remove("translate-x-full");
+      drawer.classList.add("translate-x-0");
+      renderDrawerContent(receiptNo);
+    }
+
+    function closeDetailDrawer() {
+      isDrawerOpen = false;
+      currentViewingReceiptNo = null;
+      document.getElementById("drawerFeedbackAlert").classList.add("hidden");
+      const drawer = document.getElementById("detailDrawer");
+      drawer.classList.add("translate-x-full");
+      drawer.classList.remove("translate-x-0");
+      document.getElementById("drawerBackdrop").classList.add("hidden");
+      renderTable();
+    }
+
+    function navigateReceipt(direction) {
+      const filtered = getFilteredData();
+      if (filtered.length === 0) return;
+      const currentIdx = filtered.findIndex(r => r.receiptNo === currentViewingReceiptNo);
+      const targetIdx = currentIdx + direction;
+      if (targetIdx >= 0 && targetIdx < filtered.length) {
+        renderDrawerContent(filtered[targetIdx].receiptNo);
+      }
+    }
+
+    function handleSignAction(newStatus) {
+      const item = mockReceipts.find(r => r.receiptNo === currentViewingReceiptNo);
+      if (!item) return;
+
+      const comment = document.getElementById("signComment").value.trim();
+      if (newStatus === "駁回" && !comment) {
+        alert("駁回時請務必填寫簽核意見！");
+        document.getElementById("signComment").focus();
+        return;
+      }
+
+      const pendingLv = item.levels.find(l => l.status === "待簽");
+      if (pendingLv) {
+        pendingLv.status = newStatus;
+        pendingLv.note = comment;
+        pendingLv.time = "2026/12/3 下午 04:24:00";
+      }
+
+      const stillHasPending = item.levels.some(l => l.status === "待簽");
+      item.status = (newStatus === "核准" && stillHasPending) ? "待簽" : newStatus;
+
+      const prevFiltered = getFilteredData();
+      const prevIdx = prevFiltered.findIndex(r => r.receiptNo === item.receiptNo);
+      const signedReceiptNo = item.receiptNo;
+      const autoNext = document.getElementById("autoNextAfterSign").checked;
+      const updatedFiltered = getFilteredData();
+
+      renderTable();
+
+      if (autoNext && updatedFiltered.length > 0) {
+        const nextIdx = Math.min(prevIdx, updatedFiltered.length - 1);
+        const nextItem = updatedFiltered[Math.max(0, nextIdx)];
+        renderDrawerContent(
+          nextItem.receiptNo,
+          `已送出「${signedReceiptNo}」簽核（${newStatus}），已自動切換至下一筆（${nextItem.receiptNo}）。`
+        );
+      } else {
+        closeDetailDrawer();
+      }
+    }
+
+    // 鍵盤左右鍵切換上一筆 / 下一筆（不在輸入框時觸發）
+    document.addEventListener("keydown", (e) => {
+      if (!isDrawerOpen) return;
+      const tag = document.activeElement?.tagName;
+      if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+      if (e.key === "ArrowLeft") navigateReceipt(-1);
+      if (e.key === "ArrowRight") navigateReceipt(1);
+      if (e.key === "Escape") closeDetailDrawer();
+    });
+
+    document.querySelectorAll(".status-pill").forEach(pill => {
+      pill.addEventListener("click", () => {
+        const status = pill.dataset.status;
+        if (selectedStatuses.has(status)) {
+          selectedStatuses.delete(status);
+          pill.classList.remove("active", "border-emerald-700", "bg-emerald-50", "text-emerald-900", "font-semibold");
+          pill.classList.add("border-slate-300", "bg-white", "text-slate-600", "font-medium");
+        } else {
+          selectedStatuses.add(status);
+          pill.classList.add("active", "border-emerald-700", "bg-emerald-50", "text-emerald-900", "font-semibold");
+          pill.classList.remove("border-slate-300", "bg-white", "text-slate-600", "font-medium");
+        }
+        currentPage = 1;
+        renderTable();
+      });
+    });
+
+    document.querySelectorAll(".page-size-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".page-size-btn").forEach(b => {
+          b.classList.remove("bg-slate-800", "text-white", "font-semibold");
+          b.classList.add("bg-white", "text-slate-600");
+        });
+        btn.classList.add("bg-slate-800", "text-white", "font-semibold");
+        btn.classList.remove("bg-white", "text-slate-600");
+        pageSize = parseInt(btn.dataset.size, 10);
+        currentPage = 1;
+        renderTable();
+      });
+    });
+
+    document.getElementById("receiptTableBody").addEventListener("change", (e) => {
+      if (e.target.classList.contains("print-checkbox")) {
+        const rNo = e.target.value;
+        e.target.checked ? selectedForPrint.add(rNo) : selectedForPrint.delete(rNo);
+        renderTable();
+      }
+    });
+
+    document.getElementById("checkAllPrint").addEventListener("change", (e) => {
+      document.querySelectorAll(".print-checkbox").forEach(cb => {
+        e.target.checked ? selectedForPrint.add(cb.value) : selectedForPrint.delete(cb.value);
+      });
+      renderTable();
+    });
+
+    document.getElementById("btnClearSelection").addEventListener("click", () => {
+      selectedForPrint.clear();
+      renderTable();
+    });
+
+    document.getElementById("btnExecuteBatchPrint").addEventListener("click", () => {
+      document.getElementById("printListContainer").innerHTML = Array.from(selectedForPrint)
+        .map(no => `<span class="px-2 py-0.5 rounded bg-white border border-slate-300 text-xs font-mono text-slate-800">${no}</span>`)
+        .join("");
+      const modal = document.getElementById("printModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    function closePrintModal() {
+      const modal = document.getElementById("printModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    document.getElementById("searchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      currentPage = 1;
+      renderTable();
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      document.getElementById("searchForm").reset();
+      currentPage = 1;
+      renderTable();
+    });
+
+    renderTable();
+  </script>
+</body>
+</html>

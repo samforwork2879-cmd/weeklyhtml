@@ -1,0 +1,933 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>主檔維護 - CVS APP管理平台</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --header-height: 58px;
+      --sidebar-width: 248px;
+      --bg-page: #f4f6f9;
+      --card-border: #e5e9f0;
+      --primary-soft: #eef5ff;
+    }
+
+    body {
+      background-color: var(--bg-page);
+      color: #212529;
+      font-family: "Microsoft JhengHei", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      padding-top: var(--header-height);
+    }
+
+    /* 固定上方 Header */
+    .app-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: var(--header-height);
+      z-index: 1040;
+      background-color: #ffffff;
+      border-bottom: 1px solid #dee2e6;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+    }
+
+    .app-header .nav-link {
+      color: #495057;
+      font-size: 0.88rem;
+      padding: 0.42rem 0.7rem;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .app-header .nav-link:hover,
+    .app-header .nav-link.active {
+      color: #0d6efd;
+      background-color: var(--primary-soft);
+      font-weight: 600;
+    }
+
+    /* 左側導覽列（桌機固定側邊，手機可收合） */
+    .app-sidebar {
+      position: fixed;
+      top: var(--header-height);
+      left: 0;
+      bottom: 0;
+      width: var(--sidebar-width);
+      background-color: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      overflow-y: auto;
+      padding: 16px 12px 24px;
+      z-index: 1020;
+    }
+
+    .sidebar-group-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: #64748b;
+      padding: 8px 10px 6px;
+      margin-top: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .sidebar-item-btn {
+      width: 100%;
+      text-align: left;
+      border: 0;
+      background: transparent;
+      color: #334155;
+      font-size: 0.9rem;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-bottom: 3px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .sidebar-item-btn:hover {
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+
+    .sidebar-item-btn.active {
+      background-color: #0d6efd;
+      color: #ffffff;
+      font-weight: 600;
+      box-shadow: 0 2px 6px rgba(13, 110, 253, 0.22);
+    }
+
+    /* 右側主工作區 */
+    .app-content {
+      margin-left: var(--sidebar-width);
+      padding: 22px 24px 48px;
+      min-height: calc(100vh - var(--header-height));
+    }
+
+    .content-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    .page-title-card,
+    .work-card {
+      background: #ffffff;
+      border: 1px solid var(--card-border);
+      border-radius: 12px;
+      padding: 18px 22px;
+      margin-bottom: 18px;
+      box-shadow: 0 2px 6px rgba(16, 24, 40, 0.03);
+    }
+
+    .work-card-title {
+      font-size: 1rem;
+      font-weight: 700;
+      color: #1e293b;
+      margin-bottom: 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #eef2f6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .form-label {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+
+    .import-panel {
+      background-color: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+
+    .table th {
+      background-color: #f8fafc;
+      color: #334155;
+      font-size: 0.875rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .table td {
+      font-size: 0.875rem;
+      vertical-align: middle;
+    }
+
+    @media (max-width: 991.98px) {
+      .app-sidebar {
+        transform: translateX(-100%);
+        transition: transform 0.2s ease;
+      }
+
+      .app-sidebar.show-mobile {
+        transform: translateX(0);
+        box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
+      }
+
+      .app-content {
+        margin-left: 0;
+        padding: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 固定上方 Header -->
+  <header class="app-header d-flex align-items-center justify-content-between px-3 px-lg-4">
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-outline-secondary btn-sm d-lg-none" id="mobileSidebarToggle">
+        ☰ 選單
+      </button>
+      <a class="navbar-brand fw-bold text-dark m-0 fs-6 fs-md-5" href="#">CVS APP管理平台</a>
+    </div>
+
+    <nav class="d-none d-md-flex align-items-center gap-1 overflow-x-auto">
+      <a class="nav-link active" href="#">主檔維護</a>
+      <a class="nav-link" href="#">量販基本資料</a>
+      <a class="nav-link" href="#">訪店目標</a>
+      <a class="nav-link" href="#">主任稽核</a>
+      <a class="nav-link" href="#">專案調查報表</a>
+      <a class="nav-link" href="#">通路檔案照片上傳</a>
+      <a class="nav-link" href="#">公佈欄管理</a>
+      <a class="nav-link text-danger" href="#">登出</a>
+    </nav>
+  </header>
+
+  <!-- 左側導覽列 -->
+  <aside class="app-sidebar" id="appSidebar">
+    <div class="px-2 pb-2 mb-2 border-bottom">
+      <div class="fw-bold text-dark">主檔維護導覽</div>
+      <div class="text-muted" style="font-size: 0.78rem;">選擇分類與維護項目</div>
+    </div>
+
+    <!-- 主分類 1：基本資料 -->
+    <div class="sidebar-group-title">
+      <span>基本資料</span>
+      <span class="badge rounded-pill text-bg-light border">10</span>
+    </div>
+    <div id="basicNavList"></div>
+
+    <!-- 主分類 2：調查項目 -->
+    <div class="sidebar-group-title mt-3">
+      <span>調查項目</span>
+      <span class="badge rounded-pill text-bg-light border">2</span>
+    </div>
+    <div id="surveyNavList"></div>
+  </aside>
+
+  <!-- 右側內容區 -->
+  <main class="app-content">
+    <div class="content-inner">
+      <div class="page-title-card">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+          <div>
+            <div class="text-muted small mb-1" id="breadcrumbLabel">主檔維護 / 基本資料</div>
+            <h1 class="h4 fw-bold mb-0" id="currentSubTitle">商品</h1>
+          </div>
+          <button type="button" class="btn btn-outline-secondary btn-sm" id="toggleGuideBtn">
+            查看操作說明
+          </button>
+        </div>
+
+        <div class="collapse mt-3" id="guideCollapse">
+          <div class="alert alert-info mb-0 small" id="guideContent"></div>
+        </div>
+      </div>
+
+      <div id="dynamicContentArea"></div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    const NAV_GROUPS = {
+      basic: {
+        label: "基本資料",
+        items: [
+          { id: "product", label: "商品" },
+          { id: "store", label: "門市" },
+          { id: "storeCode", label: "門市簡碼" },
+          { id: "storeZone", label: "門市分區設定" },
+          { id: "staff", label: "人員" },
+          { id: "staffZone", label: "人員分區設定" },
+          { id: "channelBrandShelf", label: "通路 / 品牌 / 貨架" },
+          { id: "project", label: "專案" },
+          { id: "projectItem", label: "專案項目設定" },
+          { id: "outOfStock", label: "缺貨問題設定" }
+        ]
+      },
+      survey: {
+        label: "調查項目",
+        items: [
+          { id: "campaignLine", label: "檔期 / 重點項目(LINE 貼圖)" },
+          { id: "shelfSurvey", label: "貨架調查" }
+        ]
+      }
+    };
+
+    const GUIDES = {
+      product: "【商品】可依通路、通路品號、SKU、商品名稱查詢或新增 SKU 代號；亦可下載模板進行批次匯入。",
+      store: "【門市】可依店號、通路、店舖號、門市名稱查詢門市，並可填寫門市類型、城市、城鎮、地址、電話執行修改、新增或刪除，亦支援批次匯入。",
+      storeCode: "【門市簡碼】左側維護「門市代碼與門市簡碼」，右側維護「店號對應門市簡碼」，皆支援查詢與新增。",
+      storeZone: "【門市分區設定】可依店號、區域類型、分區類型查詢門市對應區域或區域對應門市，亦可新增對應區域或批次匯入。",
+      staff: "【人員】可依人員ID、姓名、電子信箱、角色、手機識別碼查詢人員，或進行新增/編輯人員。",
+      staffZone: "【人員分區設定】依人員、區域類型、分區類型查詢既有對應分區或新增對應分區。",
+      channelBrandShelf: "【通路 / 品牌 / 貨架】分為三個獨立設定區塊，各自可查詢與新增通路、品牌或大/中貨架分類。",
+      project: "【專案】可輸入西元年、月份與通路查詢現有專案，或建立新專案。",
+      projectItem: "【專案項目設定】選擇專案、類別與項目後，可新增專案項目。",
+      outOfStock: "【缺貨問題設定】左側可選擇標頭並輸入缺貨問題進行查詢或新增；右側可建立新的缺貨問題標頭。",
+      campaignLine: "【檔期 / 重點項目(LINE 貼圖)】可選擇專案查詢現有項目，或填寫調查項目、起始日、終止日新增項目；批次匯入時請確保調查項目字數不超過 20 字。",
+      shelfSurvey: "【貨架調查】可依專案查詢貨架調查、選擇既有貨架，或新增貨架並勾選是否需要上傳照片，亦支援批次匯入。"
+    };
+
+    let currentGroup = "basic";
+    let currentSub = "product";
+
+    const basicNavList = document.getElementById("basicNavList");
+    const surveyNavList = document.getElementById("surveyNavList");
+    const breadcrumbLabel = document.getElementById("breadcrumbLabel");
+    const currentSubTitle = document.getElementById("currentSubTitle");
+    const guideContent = document.getElementById("guideContent");
+    const dynamicContentArea = document.getElementById("dynamicContentArea");
+    const appSidebar = document.getElementById("appSidebar");
+    const mobileSidebarToggle = document.getElementById("mobileSidebarToggle");
+
+    const guideCollapseEl = document.getElementById("guideCollapse");
+    const bsGuideCollapse = new bootstrap.Collapse(guideCollapseEl, { toggle: false });
+
+    document.getElementById("toggleGuideBtn").addEventListener("click", () => {
+      bsGuideCollapse.toggle();
+    });
+
+    mobileSidebarToggle.addEventListener("click", () => {
+      appSidebar.classList.toggle("show-mobile");
+    });
+
+    function getActiveItemInfo() {
+      const groupObj = NAV_GROUPS[currentGroup];
+      const itemObj = groupObj.items.find((i) => i.id === currentSub) || groupObj.items[0];
+      return { groupLabel: groupObj.label, itemLabel: itemObj.label };
+    }
+
+    function renderSidebar() {
+      const buildItems = (groupKey, container) => {
+        const items = NAV_GROUPS[groupKey].items;
+        container.innerHTML = items
+          .map(
+            (item) => `
+            <button
+              type="button"
+              class="sidebar-item-btn ${groupKey === currentGroup && item.id === currentSub ? "active" : ""}"
+              data-group="${groupKey}"
+              data-sub="${item.id}"
+            >
+              <span>${item.label}</span>
+            </button>`
+          )
+          .join("");
+
+        container.querySelectorAll(".sidebar-item-btn").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            currentGroup = btn.dataset.group;
+            currentSub = btn.dataset.sub;
+            appSidebar.classList.remove("show-mobile");
+            renderAll();
+          });
+        });
+      };
+
+      buildItems("basic", basicNavList);
+      buildItems("survey", surveyNavList);
+    }
+
+    function renderHeaderAndGuide() {
+      const { groupLabel, itemLabel } = getActiveItemInfo();
+      breadcrumbLabel.textContent = `主檔維護 / ${groupLabel}`;
+      currentSubTitle.textContent = itemLabel;
+      guideContent.textContent = GUIDES[currentSub] || "";
+    }
+
+    function importCardHtml(importBtnText, warningText = "") {
+      return `
+        <div class="work-card">
+          <div class="work-card-title">
+            <span>批次匯入</span>
+            <button class="btn btn-link btn-sm text-decoration-none p-0" type="button" data-bs-toggle="collapse" data-bs-target="#batchImportCollapse">
+              展開 / 收合匯入區
+            </button>
+          </div>
+          <div class="collapse show" id="batchImportCollapse">
+            <div class="import-panel">
+              <div class="row g-2 align-items-center">
+                <div class="col-auto">
+                  <button type="button" class="btn btn-primary btn-sm">下載模板試算表</button>
+                </div>
+                <div class="col-md-5 col-sm-12">
+                  <input type="file" class="form-control form-control-sm" />
+                </div>
+                <div class="col-auto">
+                  <button type="button" class="btn btn-success btn-sm">${importBtnText}</button>
+                </div>
+              </div>
+              ${warningText ? `<div class="text-danger small mt-2 fw-semibold">${warningText}</div>` : ""}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function resultTableHtml(title, headers, rows) {
+      const thHtml = headers.map((h) => `<th>${h}</th>`).join("");
+      const trHtml = rows
+        .map(
+          (r) => `
+          <tr>
+            ${r.map((cell) => `<td>${cell}</td>`).join("")}
+          </tr>`
+        )
+        .join("");
+
+      return `
+        <div class="work-card">
+          <div class="work-card-title">
+            <span>${title}</span>
+            <span class="badge bg-light text-secondary border">顯示範例資料 ${rows.length} 筆</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover table-bordered align-middle mb-0">
+              <thead><tr>${thHtml}</tr></thead>
+              <tbody>${trHtml}</tbody>
+            </table>
+          </div>
+        </div>`;
+    }
+
+    function renderContent() {
+      let html = "";
+
+      switch (currentSub) {
+        case "product":
+          html = `
+            ${importCardHtml("匯入商品")}
+            <div class="work-card">
+              <div class="work-card-title">商品查詢與新增</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                  <label class="form-label">通路：</label>
+                  <select class="form-select"><option value="">請選擇</option><option>7-11</option><option>全家</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">通路品號：</label>
+                  <input type="text" class="form-control" placeholder="通路品號" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">SKU：</label>
+                  <input type="text" class="form-control" placeholder="SKU代號" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">商品名稱：</label>
+                  <input type="text" class="form-control" placeholder="商品名稱" />
+                </div>
+                <div class="col-md-3 d-flex gap-2">
+                  <button type="button" class="btn btn-success flex-fill">查詢商品</button>
+                  <button type="button" class="btn btn-primary flex-fill">新增SKU代號</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "商品查詢結果",
+              ["通路", "通路品號", "SKU", "商品名稱", "操作"],
+              [
+                ["7-11", "C711001", "SKU889101", "經典原味餅乾 120g", `<button class="btn btn-sm btn-outline-primary">編輯</button>`],
+                ["全家", "CFM0024", "SKU889102", "濃醇拿鐵隨手包", `<button class="btn btn-sm btn-outline-primary">編輯</button>`]
+              ]
+            )}
+          `;
+          break;
+
+        case "store":
+          html = `
+            ${importCardHtml("匯入門市")}
+            <div class="work-card">
+              <div class="work-card-title">門市查詢條件</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                  <label class="form-label">店號：</label>
+                  <input type="text" class="form-control" placeholder="店號" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">通路：</label>
+                  <select class="form-select"><option value="">請選擇</option></select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">店舖號：</label>
+                  <input type="text" class="form-control" placeholder="店舖號" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">門市名稱：</label>
+                  <input type="text" class="form-control" placeholder="商店名稱" />
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-success">查詢門市</button>
+                </div>
+              </div>
+            </div>
+            <div class="work-card">
+              <div class="work-card-title">門市資料維護</div>
+              <div class="row g-3 mb-3">
+                <div class="col-md-2">
+                  <label class="form-label">門市類型：</label>
+                  <select class="form-select"><option>N/A</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">城市：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">城鎮：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">地址：</label>
+                  <input type="text" class="form-control" placeholder="地址" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">電話：</label>
+                  <input type="text" class="form-control" placeholder="電話" />
+                </div>
+              </div>
+              <div class="d-flex flex-wrap justify-content-center gap-2">
+                <button type="button" class="btn btn-warning text-dark px-4">修改門市</button>
+                <button type="button" class="btn btn-success px-4">新增門市</button>
+                <button type="button" class="btn btn-danger px-4">刪除門市</button>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "門市列表",
+              ["店號", "通路", "店舖號", "門市名稱", "城市 / 城鎮", "地址", "電話"],
+              [
+                ["S001", "7-11", "1001", "信義一店", "台北市 / 信義區", "信義路五段7號", "02-2720-0001"],
+                ["S002", "全家", "2045", "松高門市", "台北市 / 信義區", "松高路19號", "02-2720-0002"]
+              ]
+            )}
+          `;
+          break;
+
+        case "storeCode":
+          html = `
+            <div class="row g-3 mb-3">
+              <div class="col-lg-6">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">門市簡碼設定</div>
+                  <div class="mb-3">
+                    <label class="form-label">門市代碼：</label>
+                    <input type="text" class="form-control" placeholder="請輸入門市代碼(eg. 仕高利達、寶雅...)" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">門市簡碼：</label>
+                    <input type="text" class="form-control" placeholder="請輸入門市簡碼(eg. 仕、庫...)" />
+                  </div>
+                  <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-primary">查看門市簡碼</button>
+                    <button type="button" class="btn btn-success">新增門市簡碼</button>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-6">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">輸入門市簡碼設定</div>
+                  <div class="mb-3">
+                    <label class="form-label">店號：</label>
+                    <input type="text" class="form-control" placeholder="請輸入店號或從門市分頁複製.." />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">門市簡碼：</label>
+                    <select class="form-select"><option>請選擇門市簡碼</option></select>
+                  </div>
+                  <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-primary">查看輸入門市簡碼</button>
+                    <button type="button" class="btn btn-success">新增輸入門市簡碼</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "門市簡碼設定紀錄",
+              ["門市代碼", "門市簡碼", "對應店號", "建立時間"],
+              [["POYA", "寶", "P0108", "2026-12-01"]]
+            )}
+          `;
+          break;
+
+        case "storeZone":
+          html = `
+            ${importCardHtml("匯入門市分區")}
+            <div class="work-card">
+              <div class="work-card-title">門市分區設定</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label class="form-label">店號：</label>
+                  <input type="text" class="form-control" placeholder="輸入店號或從門市分頁複製.." />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">區域類型：</label>
+                  <select class="form-select"><option>請選擇區域類型</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">分區類型：</label>
+                  <select class="form-select"><option>請選擇分區類型</option></select>
+                </div>
+                <div class="col-md-5 d-flex flex-wrap gap-2">
+                  <button type="button" class="btn btn-primary">查看門市對應區域</button>
+                  <button type="button" class="btn btn-primary">查看區域對應門市</button>
+                  <button type="button" class="btn btn-success">新增對應區域</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "門市分區對應列表",
+              ["店號", "門市名稱", "區域類型", "分區類型"],
+              [["S001", "信義一店", "北區", "A區"]]
+            )}
+          `;
+          break;
+
+        case "staff":
+          html = `
+            <div class="work-card">
+              <div class="work-card-title">人員查詢與維護</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                  <label class="form-label">人員ID：</label>
+                  <input type="text" class="form-control" placeholder="請輸入人員ID" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">姓名：</label>
+                  <input type="text" class="form-control" placeholder="請輸入人員姓名" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">電子信箱：</label>
+                  <input type="email" class="form-control" placeholder="請輸入電子信箱" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">角色：</label>
+                  <select class="form-select"><option>請選擇角色</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">手機識別碼：</label>
+                  <input type="text" class="form-control" placeholder="請輸入手機識別碼" />
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                  <button type="button" class="btn btn-primary flex-fill">查看人員</button>
+                  <button type="button" class="btn btn-success flex-fill">新增/編輯人員</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "人員清單",
+              ["人員ID", "姓名", "電子信箱", "角色", "手機識別碼"],
+              [["U1024", "王小明", "ming.wang@example.com", "訪店專員", "DEV-9921"]]
+            )}
+          `;
+          break;
+
+        case "staffZone":
+          html = `
+            <div class="work-card">
+              <div class="work-card-title">人員分區設定</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-2">
+                  <label class="form-label">人員：</label>
+                  <select class="form-select"><option>請選擇人員</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">區域類型：</label>
+                  <select class="form-select"><option>請選擇區域類型</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">分區類型：</label>
+                  <select class="form-select"><option>請選擇分區類型</option></select>
+                </div>
+                <div class="col-md-6 d-flex gap-2">
+                  <button type="button" class="btn btn-primary">查看對應分區</button>
+                  <button type="button" class="btn btn-success">新增對應分區</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "人員分區對應列表",
+              ["人員", "區域類型", "分區類型"],
+              [["王小明 (U1024)", "北區", "A區"]]
+            )}
+          `;
+          break;
+
+        case "channelBrandShelf":
+          html = `
+            <div class="row g-3 mb-3">
+              <div class="col-lg-4">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">通路設定</div>
+                  <div class="mb-3">
+                    <label class="form-label">通路簡碼：</label>
+                    <input type="text" class="form-control" placeholder="請輸入通路簡碼(eg. 7E、FM...)" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">通路名稱：</label>
+                    <input type="text" class="form-control" placeholder="請輸入通路名稱(eg. 7-11、全家...)" />
+                  </div>
+                  <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-primary">查看通路</button>
+                    <button type="button" class="btn btn-success">新增通路</button>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-4">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">品牌設定</div>
+                  <div class="mb-3">
+                    <label class="form-label">品牌名稱：</label>
+                    <input type="text" class="form-control" placeholder="請輸入品牌名稱" />
+                  </div>
+                  <div class="d-grid gap-2 mt-4 pt-2">
+                    <button type="button" class="btn btn-primary">查看品牌</button>
+                    <button type="button" class="btn btn-success">新增品牌</button>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-4">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">貨架設定</div>
+                  <div class="mb-3">
+                    <label class="form-label">大貨架分類：</label>
+                    <input type="text" class="form-control" placeholder="請輸入大貨架分類(eg. 日用品貨架、冰箱...)" />
+                  </div>
+                  <div class="mb-3">
+                    <label class="form-label">中貨架分類：</label>
+                    <input type="text" class="form-control" placeholder="請輸入中貨架分類(eg. 個人清潔、啤酒...)" />
+                  </div>
+                  <div class="d-grid gap-2">
+                    <button type="button" class="btn btn-primary">查看貨架</button>
+                    <button type="button" class="btn btn-success">新增貨架</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          `;
+          break;
+
+        case "project":
+          html = `
+            <div class="work-card">
+              <div class="work-card-title">專案查詢與新增</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label class="form-label">新增專案西元年：</label>
+                  <input type="text" class="form-control" placeholder="請輸入西元年 (2025,2026..)" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">新增專案月份：</label>
+                  <input type="text" class="form-control" placeholder="請輸入月份 (1,2,...,10,11,12)" />
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">通路：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                  <button type="button" class="btn btn-primary flex-fill">查看現有專案</button>
+                  <button type="button" class="btn btn-success flex-fill">新增專案</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "專案列表",
+              ["西元年", "月份", "通路", "專案狀態"],
+              [["2026", "12", "7-11", "進行中"]]
+            )}
+          `;
+          break;
+
+        case "projectItem":
+          html = `
+            <div class="work-card">
+              <div class="work-card-title">專案項目設定</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-3">
+                  <label class="form-label">選擇專案：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-2">
+                  <label class="form-label">選擇類別：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-5">
+                  <label class="form-label">選擇項目：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-success">新增專案項目</button>
+                </div>
+              </div>
+            </div>
+          `;
+          break;
+
+        case "outOfStock":
+          html = `
+            <div class="row g-3 mb-3">
+              <div class="col-lg-7">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">缺貨問題查詢與新增</div>
+                  <div class="row g-3 align-items-end">
+                    <div class="col-md-4">
+                      <label class="form-label">標頭：</label>
+                      <select class="form-select"><option>請選擇標頭</option></select>
+                    </div>
+                    <div class="col-md-4">
+                      <label class="form-label">缺貨問題：</label>
+                      <input type="text" class="form-control" placeholder="請輸入缺貨問題" />
+                    </div>
+                    <div class="col-md-4 d-flex gap-2">
+                      <button type="button" class="btn btn-primary flex-fill">查看缺貨問題</button>
+                      <button type="button" class="btn btn-success flex-fill">新增缺貨問題</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="col-lg-5">
+                <div class="work-card h-100 mb-0">
+                  <div class="work-card-title">新增缺貨問題標頭</div>
+                  <div class="row g-3 align-items-end">
+                    <div class="col-sm-7">
+                      <label class="form-label">缺貨問題標頭：</label>
+                      <input type="text" class="form-control" placeholder="請輸入缺貨問題標頭" />
+                    </div>
+                    <div class="col-sm-5 d-grid">
+                      <button type="button" class="btn btn-success">新增缺貨問題標頭</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "缺貨問題列表",
+              ["標頭", "缺貨問題內容", "操作"],
+              [["陳列與庫存", "貨架缺貨且倉庫無備貨", `<button class="btn btn-sm btn-outline-danger">刪除</button>`]]
+            )}
+          `;
+          break;
+
+        case "campaignLine":
+          html = `
+            ${importCardHtml("匯入通路檔案", "請確保調查項目字數不超過20字")}
+            <div class="work-card">
+              <div class="work-card-title">專案查詢</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                  <label class="form-label">專案：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-success">查詢</button>
+                </div>
+              </div>
+            </div>
+            <div class="work-card">
+              <div class="work-card-title">新增調查項目（檔期 / 重點項目）</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-4">
+                  <label class="form-label">調查項目：</label>
+                  <input type="text" class="form-control" placeholder="輸入調查項目" maxlength="20" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">起始日：</label>
+                  <input type="date" class="form-control" value="2026-12-04" />
+                </div>
+                <div class="col-md-3">
+                  <label class="form-label">終止日：</label>
+                  <input type="date" class="form-control" value="2026-12-04" />
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-success">新增項目</button>
+                </div>
+              </div>
+            </div>
+            ${resultTableHtml(
+              "檔期 / 重點項目列表",
+              ["專案", "調查項目", "起始日", "終止日"],
+              [["2026-12 檔期", "LINE貼圖重點陳列", "2026-12-04", "2026-12-18"]]
+            )}
+          `;
+          break;
+
+        case "shelfSurvey":
+          html = `
+            ${importCardHtml("匯入貨架調查")}
+            <div class="work-card">
+              <div class="work-card-title">專案與既有貨架查詢</div>
+              <div class="row g-3 align-items-end mb-3">
+                <div class="col-md-4">
+                  <label class="form-label">專案：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-2 d-grid">
+                  <button type="button" class="btn btn-success">查看貨架調查</button>
+                </div>
+              </div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-8">
+                  <label class="form-label">選擇貨架：</label>
+                  <select class="form-select"><option>請選擇</option></select>
+                </div>
+                <div class="col-md-4 d-grid">
+                  <button type="button" class="btn btn-success">選擇貨架</button>
+                </div>
+              </div>
+            </div>
+            <div class="work-card">
+              <div class="work-card-title">新增貨架</div>
+              <div class="row g-3 align-items-end">
+                <div class="col-md-5">
+                  <label class="form-label">新增貨架：</label>
+                  <input type="text" class="form-control" placeholder="請輸入" />
+                </div>
+                <div class="col-md-4">
+                  <label class="form-label">上傳照片確認：</label>
+                  <div class="form-check pt-1">
+                    <input class="form-check-input" type="checkbox" id="needPhotoCheck" />
+                    <label class="form-check-label" for="needPhotoCheck">是否需要上傳照片</label>
+                  </div>
+                </div>
+                <div class="col-md-3 d-grid">
+                  <button type="button" class="btn btn-success">新增貨架</button>
+                </div>
+              </div>
+            </div>
+          `;
+          break;
+      }
+
+      dynamicContentArea.innerHTML = html;
+    }
+
+    function renderAll() {
+      renderSidebar();
+      renderHeaderAndGuide();
+      renderContent();
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>

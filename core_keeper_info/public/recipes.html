@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Core Keeper 食譜大全 & 雙食材烹飪模擬器</title>
+  <style>
+    :root {
+      --bg-dark: #0f131d;
+      --panel-bg: #182032;
+      --card-bg: #1e283d;
+      --border: #32415e;
+      --accent: #f59e0b;
+      --accent-teal: #4ecdc4;
+      --rare-blue: #38bdf8;
+      --epic-purple: #c084fc;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      margin: 0;
+      padding: 20px;
+    }
+    .container { max-width: 1160px; margin: 0 auto; }
+
+    /* 頂部導覽列 */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 16px;
+      margin-bottom: 24px;
+    }
+    header h1 { margin: 0; color: var(--accent); font-size: 1.55rem; }
+    .nav-links { display: flex; gap: 10px; }
+    .nav-btn {
+      background: var(--card-bg);
+      color: var(--text-main);
+      text-decoration: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      font-size: 0.9rem;
+    }
+    .nav-btn:hover { border-color: var(--accent-teal); color: var(--accent-teal); }
+
+    /* 分頁切換按鈕 */
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 10px 20px;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #0f131d;
+      border-color: var(--accent);
+    }
+    .tab-section { display: none; }
+    .tab-section.active { display: block; }
+
+    /* ================= 1. 雙食材烹飪模擬器 ================= */
+    .pot-workspace {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 20px;
+      align-items: center;
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 820px) {
+      .pot-workspace { grid-template-columns: 1fr; }
+    }
+    .slot-box {
+      background: var(--card-bg);
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 18px;
+      text-align: center;
+    }
+    .slot-box.filled { border-style: solid; border-color: var(--accent-teal); }
+    .slot-title { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 10px; }
+    .slot-preview {
+      width: 68px;
+      height: 68px;
+      margin: 0 auto 12px;
+      background: rgba(15, 19, 29, 0.7);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .slot-preview img { width: 52px; height: 52px; object-fit: contain; image-rendering: pixelated; }
+    select.ing-select {
+      width: 100%;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 6px;
+      font-size: 0.95rem;
+    }
+    .plus-sign {
+      font-size: 2rem;
+      font-weight: bold;
+      color: var(--accent);
+      text-align: center;
+    }
+
+    /* 料理結果卡片 */
+    .result-panel {
+      background: linear-gradient(145deg, #1b2438, #141b2b);
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      padding: 24px;
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+    @media (max-width: 600px) {
+      .result-panel { grid-template-columns: 1fr; text-align: center; }
+    }
+    .dish-icon-wrap {
+      width: 110px;
+      height: 110px;
+      margin: 0 auto;
+      background: rgba(0, 0, 0, 0.35);
+      border: 2px solid var(--accent);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+    .dish-icon-wrap img { width: 54px; height: 54px; object-fit: contain; image-rendering: pixelated; }
+    .rarity-tag {
+      font-size: 0.75rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 12px;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+    .rarity-Common { background: rgba(148, 163, 184, 0.2); color: #e2e8f0; }
+    .rarity-Rare { background: rgba(56, 189, 248, 0.2); color: var(--rare-blue); }
+    .rarity-Epic { background: rgba(192, 132, 252, 0.2); color: var(--epic-purple); }
+    .dish-name { margin: 0 0 8px 0; font-size: 1.5rem; color: #fff; }
+    .base-stats {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 14px;
+      font-size: 0.95rem;
+      color: var(--accent-teal);
+      font-weight: 600;
+    }
+    .buff-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 8px;
+    }
+    .buff-list li {
+      background: rgba(255, 255, 255, 0.05);
+      border-left: 3px solid var(--accent);
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-size: 0.9rem;
+    }
+
+    /* ================= 2. 各流派推薦食物組合 ================= */
+    .builds-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 18px;
+    }
+    .build-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .build-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+    .build-header h3 { margin: 0; color: var(--accent); font-size: 1.15rem; }
+    .build-tag {
+      font-size: 0.75rem;
+      background: rgba(78, 205, 196, 0.15);
+      color: var(--accent-teal);
+      padding: 3px 8px;
+      border-radius: 6px;
+    }
+    .build-desc { font-size: 0.88rem; color: var(--text-muted); margin-bottom: 14px; line-height: 1.5; }
+    .combo-box {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .combo-formula { font-weight: 700; color: #fff; margin-bottom: 6px; font-size: 0.95rem; }
+    .combo-effects { font-size: 0.85rem; color: #cbd5e1; line-height: 1.5; }
+    .try-btn {
+      width: 100%;
+      background: rgba(245, 158, 11, 0.15);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 8px;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .try-btn:hover { background: var(--accent); color: #0f131d; }
+
+    /* ================= 3. 食材與魚類圖鑑列表 ================= */
+    .filter-bar {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .filter-bar input, .filter-bar select {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+    .ing-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      gap: 14px;
+    }
+    .ing-card {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .ing-card img { width: 48px; height: 48px; object-fit: contain; image-rendering: pixelated; margin-bottom: 8px; }
+    .ing-card h4 { margin: 4px 0; font-size: 1rem; }
+    .ing-buffs { font-size: 0.8rem; color: var(--accent-teal); margin-top: 6px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🍳 Core Keeper 食譜大全與烹飪模擬器</h1>
+        <small style="color: var(--text-muted);">收錄農作物（Crops）與魚類（Fish）雙食材自由搭配與流派推薦</small>
+      </div>
+      <div class="nav-links">
+        <a href="./index.html" class="nav-btn">← 返回總圖鑑</a>
+      </div>
+    </header>
+
+    <!-- 三大功能分頁 -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="simulator">🧪 自選雙食材模擬器</button>
+      <button class="tab-btn" data-tab="builds">⚔️ 各流派推薦食物組合</button>
+      <button class="tab-btn" data-tab="database">🐟 農作物 & 魚類食材庫</button>
+    </div>
+
+    <!-- 分頁 1：自選任意兩種食材（可重複） -->
+    <section id="simulator" class="tab-section active">
+      <div class="pot-workspace">
+        <div class="slot-box filled" id="slot1Box">
+          <div class="slot-title">食材槽位 1（主食材）</div>
+          <div class="slot-preview"><img id="slot1Img" src="" alt=""></div>
+          <select id="slot1Select" class="ing-select"></select>
+        </div>
+
+        <div class="plus-sign">＋</div>
+
+        <div class="slot-box filled" id="slot2Box">
+          <div class="slot-title">食材槽位 2（副食材，可選相同）</div>
+          <div class="slot-preview"><img id="slot2Img" src="" alt=""></div>
+          <select id="slot2Select" class="ing-select"></select>
+        </div>
+      </div>
+
+      <!-- 合成結果顯示區 -->
+      <div class="result-panel" id="resultPanel">
+        <div class="dish-icon-wrap">
+          <img id="resImg1" src="" alt="">
+        </div>
+        <div>
+          <span id="resRarity" class="rarity-tag rarity-Common">普通料理 (Common)</span>
+          <h2 id="resTitle" class="dish-name">料理名稱</h2>
+          <div class="base-stats">
+            <span id="resFood">🍖 飽食度：+0</span>
+            <span id="resHeal">❤️ 生命回復：+0</span>
+            <span id="resDuration">⏱️ 增益持續時間：約 3～5 分鐘</span>
+          </div>
+          <ul class="buff-list" id="resBuffList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 分頁 2：各流派推薦食物組合 -->
+    <section id="builds" class="tab-section">
+      <div class="builds-grid" id="buildsGrid"></div>
+    </section>
+
+    <!-- 分頁 3：全食材圖鑑（農作物 + 魚類） -->
+    <section id="database" class="tab-section">
+      <div class="filter-bar">
+        <input type="text" id="dbSearch" placeholder="搜尋食材名稱或增益效果 (如 Critical, Melee)...">
+        <select id="dbCat">
+          <option value="ALL">全部食材 (農作物 + 魚類)</option>
+          <option value="Crops">農作物 (Crops)</option>
+          <option value="Fish">魚類 (Fish)</option>
+        </select>
+      </div>
+      <div class="ing-grid" id="ingGrid"></div>
+    </section>
+  </div>
+
+  <script>
+    const PIXEL_PLACEHOLDER = "data:image/svg+xml;utf8," + encodeURIComponent(`
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+        <rect width="16" height="16" fill="#1e293b"/>
+        <rect x="5" y="2" width="6" height="2" fill="#f59e0b"/>
+        <rect x="4" y="4" width="2" height="2" fill="#f59e0b"/>
+        <rect x="10" y="4" width="2" height="3" fill="#f59e0b"/>
+        <rect x="8" y="7" width="2" height="2" fill="#f59e0b"/>
+        <rect x="7" y="9" width="2" height="2" fill="#f59e0b"/>
+        <rect x="7" y="12" width="2" height="2" fill="#f59e0b"/>
+      </svg>
+    `);
+
+    // 內建核心食材屬性知識庫（補齊 Wiki 模板中可能缺少數值的農作物與魚類）
+    const BUILTIN_INGREDIENTS = [
+      // 農作物 Crops
+      { id: 1001, name: "Heart Berry", category: "Crops", food: 12, healing: "+25 health", buffs: ["+25 Max Health (最大生命值提升)"], biome: "泥土生態域 (Dirt Biome)" },
+      { id: 1002, name: "Bomb Pepper", category: "Crops", food: 10, healing: "+15 health", buffs: ["+18.4% Movement Speed (移動速度大幅提升)"], biome: "黏土洞穴 (Clay Caves)" },
+      { id: 1003, name: "Glow Tulip", category: "Crops", food: 10, healing: "+15 health", buffs: ["+6 Blue Glow (藍色光源照明)"], biome: "泥土生態域 (Dirt Biome)" },
+      { id: 1004, name: "Carrock", category: "Crops", food: 14, healing: "+20 health", buffs: ["+16 Armor (護甲值提升)"], biome: "被遺忘的遺跡 (Forgotten Ruins)" },
+      { id: 1005, name: "Puffungi", category: "Crops", food: 12, healing: "+18 health", buffs: ["-25% Food Drain (飽食度消耗減緩)"], biome: "霉菌地牢 (Mold Dungeon)" },
+      { id: 1006, name: "Bloat Oat", category: "Crops", food: 22, healing: "+30 health", buffs: ["+29 Food (高額飽食度補充)"], biome: "沉沒之海 (Sunken Sea)" },
+      { id: 1007, name: "Pewpaya", category: "Crops", food: 15, healing: "+22 health", buffs: ["+25% Poison & Acid Resistance (毒素抗性)"], biome: "沉沒之海 (Sunken Sea)" },
+      { id: 1008, name: "Pinegrapple", category: "Crops", food: 16, healing: "+24 health", buffs: ["+22% Melee & Range Damage (雙攻傷害提升)"], biome: "沉沒之海 (Sunken Sea)" },
+      { id: 1009, name: "Grumpkin", category: "Crops", food: 18, healing: "+28 health", buffs: ["+18% Boss Damage (對首領傷害提升)"], biome: "起源沙漠 (Desert of Beginnings)" },
+      { id: 1010, name: "Sunrice", category: "Crops", food: 16, healing: "+25 health", buffs: ["+4.2 Health/sec Regen (每秒持續回血)"], biome: "微光邊境 (Shimmering Frontier)" },
+      { id: 1011, name: "Lunacorn", category: "Crops", food: 16, healing: "+25 health", buffs: ["+16% Critical Hit Damage (暴擊傷害提升)"], biome: "微光邊境 (Shimmering Frontier)" },
+
+      // 魚類 Fish
+      { id: 2001, name: "Orange Cave Guppy", category: "Fish", food: 12, healing: "+18 health", buffs: ["+14% Dodge Chance (閃避率提升)"], biome: "泥土生態域水域" },
+      { id: 2002, name: "Blue Cave Guppy", category: "Fish", food: 12, healing: "+18 health", buffs: ["+12% Fishing Skill (釣魚效率提升)"], biome: "泥土生態域水域" },
+      { id: 2003, name: "Rock Jaw", category: "Fish", food: 15, healing: "+22 health", buffs: ["+24% Melee Damage (近戰傷害提升)"], biome: "黏土洞穴水域" },
+      { id: 2004, name: "Gem Crab", category: "Fish", food: 15, healing: "+22 health", buffs: ["+28 Mining Damage (挖掘傷害提升)"], biome: "黏土洞穴水域" },
+      { id: 2005, name: "Dagger Fin", category: "Fish", food: 16, healing: "+24 health", buffs: ["+11% Critical Hit Chance (暴擊率提升)"], biome: "被遺忘的遺跡水域" },
+      { id: 2006, name: "Pink Palace Fish", category: "Fish", food: 18, healing: "+28 health", buffs: ["+21% Range Damage (遠程傷害提升)"], biome: "被遺忘的遺跡水域" },
+      { id: 2007, name: "Teal Palace Fish", category: "Fish", food: 18, healing: "+28 health", buffs: ["+14.8% Melee Attack Speed (近戰攻速提升)"], biome: "被遺忘的遺跡水域" },
+      { id: 2008, name: "Mold Shark", category: "Fish", food: 22, healing: "+35 health", buffs: ["+34% Melee Damage (高額近戰傷害)"], biome: "霉菌水域" },
+      { id: 2009, name: "Bottom Tracer", category: "Fish", food: 20, healing: "+30 health", buffs: ["+15.6% Range Attack Speed (遠程攻速提升)"], biome: "沉沒之海" },
+      { id: 2010, name: "Silver Dart", category: "Fish", food: 20, healing: "+30 health", buffs: ["+18.4% Movement Speed (移動速度提升)"], biome: "沉沒之海" },
+      { id: 2011, name: "Starlight Nautilus", category: "Fish", food: 24, healing: "+40 health", buffs: ["+28% Magic & Minion Damage (魔法與召喚傷害)"], biome: "微光邊境水域" },
+      { id: 2012, name: "Elder Dragonfish", category: "Fish", food: 28, healing: "+50 health", buffs: ["+25% Boss Damage & +40 Max Health (首領特攻)"], biome: "岩漿水域 (Molten Quarry)" }
+    ];
+
+    // 各流派推薦食物組合
+    const RECOMMENDED_BUILDS = [
+      {
+        title: "⚔️ 近戰狂戰士流（高暴擊＋攻速）",
+        tag: "Boss 爆發推薦",
+        desc: "利用魚類提供的高額近戰傷害與暴擊率，搭配遺跡魚種提升攻速，適合貼身站樁輸出。",
+        ing1: "Mold Shark",
+        ing2: "Dagger Fin",
+        effects: "主食組合：模具鯊魚 + 匕首鰭魚（大幅提升近戰傷害與暴擊率）。建議副食再搭配「Teal Palace Fish + Pinegrapple」把攻速拉滿。"
+      },
+      {
+        title: "🏹 遠程風箏射手流（攻速＋跑速）",
+        tag: "走位拉打首選",
+        desc: "在面對亞澤奧斯或沙漠泰坦等高機動首領時，確保擁有足夠移動速度拉開距離並維持高射速。",
+        ing1: "Bottom Tracer",
+        ing2: "Bomb Pepper",
+        effects: "主食組合：底棲追蹤魚 + 炸彈辣椒（遠程攻速＋跑速雙加成）。建議副食搭配「Pink Palace Fish + Lunacorn」強化遠程暴傷。"
+      },
+      {
+        title: "🔮 魔法／召喚師流（魔傷＋續航）",
+        tag: "法力與召喚強化",
+        desc: "微光邊境魚種與農作物提供稀有的魔法與召喚物傷害加成，並兼顧戰場生存力。",
+        ing1: "Starlight Nautilus",
+        ing2: "Grumpkin",
+        effects: "主食組合：星光鸚鵡螺 + 暴躁南瓜（魔法/召喚傷害＋對首領增傷）。"
+      },
+      {
+        title: "⛏️ 地下探險與挖礦流（破壁＋照明）",
+        tag: "開圖推牆必備",
+        desc: "挖掘高硬度牆壁（如微光牆、黑曜石牆）時，將挖掘傷害與移動速度疊加到極致。",
+        ing1: "Gem Crab",
+        ing2: "Bomb Pepper",
+        effects: "主食組合：寶石蟹 + 炸彈辣椒（挖掘傷害＋移動速度）。若在黑暗地帶探索，可將辣椒換成「Glow Tulip」獲得隨身藍光。"
+      },
+      {
+        title: "🛡️ 重裝坦度生存流（高血量＋回血）",
+        tag: "高難度容錯首選",
+        desc: "雙倍生命回復與最大生命上限，大幅降低被首領秒殺的風險。",
+        ing1: "Heart Berry",
+        ing2: "Sunrice",
+        effects: "主食組合：心形漿果 + 太陽米（最大生命上限＋每秒持續自動回血）。"
+      },
+      {
+        title: "🔥 雙倍極限單項疊加流（同食材重複）",
+        tag: "極致特化玩法",
+        desc: "在烹飪鍋放入兩個完全相同的稀有魚類或農作物，可產生單一屬性數值翻倍的極品料理。",
+        ing1: "Mold Shark",
+        ing2: "Mold Shark",
+        effects: "雙倍模具鯊魚料理：近戰傷害加成直接疊加至極限，適合追求單發最高數字的玩家。"
+      }
+    ];
+
+    let allIngredients = [];
+
+    async function init() {
+      // 嘗試讀取爬蟲抓下來的 ingredients.json，並與內建完整屬性庫合併
+      try {
+        const res = await fetch('./ingredients.json');
+        if (res.ok) {
+          const fetched = await res.json();
+          const map = new Map();
+          // 先放內建資料確保都有完整 Buff
+          BUILTIN_INGREDIENTS.forEach(item => {
+            const safeName = item.name.replace(/[^a-zA-Z0-9]/g, '_') + '.png';
+            map.set(item.name.toLowerCase(), { ...item, image: `./images/${safeName}` });
+          });
+          // 用爬蟲抓到的真實資料覆蓋圖片路徑與額外條目
+          fetched.forEach(item => {
+            const key = item.name.toLowerCase();
+            if (map.has(key)) {
+              const existing = map.get(key);
+              map.set(key, {
+                ...existing,
+                id: item.id,
+                image: item.image || existing.image,
+                buffs: (item.buffs && item.buffs.length > 0) ? item.buffs : existing.buffs
+              });
+            } else {
+              map.set(key, item);
+            }
+          });
+          allIngredients = Array.from(map.values());
+        } else {
+          throw new Error('No json');
+        }
+      } catch (e) {
+        allIngredients = BUILTIN_INGREDIENTS.map(item => ({
+          ...item,
+          image: `./images/${item.name.replace(/[^a-zA-Z0-9]/g, '_')}.png`
+        }));
+      }
+
+      setupSimulator();
+      renderBuilds();
+      renderDatabase(allIngredients);
+    }
+
+    // ================= 雙食材烹飪模擬器邏輯 =================
+    function setupSimulator() {
+      const s1 = document.getElementById('slot1Select');
+      const s2 = document.getElementById('slot2Select');
+
+      const sorted = [...allIngredients].sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name));
+
+      const optionsHtml = sorted.map(item => {
+        const catTag = item.category === 'Fish' ? '🐟 魚類' : '🌱 作物';
+        return `<option value="${item.name}">[${catTag}] ${item.name}</option>`;
+      }).join('');
+
+      s1.innerHTML = optionsHtml;
+      s2.innerHTML = optionsHtml;
+
+      // 預設選擇一組經典組合
+      s1.value = 'Heart Berry';
+      s2.value = 'Bomb Pepper';
+
+      s1.addEventListener('change', calculateDish);
+      s2.addEventListener('change', calculateDish);
+      calculateDish();
+    }
+
+    function calculateDish() {
+      const name1 = document.getElementById('slot1Select').value;
+      const name2 = document.getElementById('slot2Select').value;
+
+      const ing1 = allIngredients.find(i => i.name === name1) || allIngredients[0];
+      const ing2 = allIngredients.find(i => i.name === name2) || allIngredients[0];
+
+      // 更新槽位預覽圖
+      const img1 = document.getElementById('slot1Img');
+      const img2 = document.getElementById('slot2Img');
+      img1.src = ing1.image || PIXEL_PLACEHOLDER;
+      img1.onerror = () => { img1.onerror = null; img1.src = PIXEL_PLACEHOLDER; };
+      img2.src = ing2.image || PIXEL_PLACEHOLDER;
+      img2.onerror = () => { img2.onerror = null; img2.src = PIXEL_PLACEHOLDER; };
+
+      const resImg = document.getElementById('resImg1');
+      resImg.src = ing1.image || PIXEL_PLACEHOLDER;
+      resImg.onerror = () => { resImg.onerror = null; resImg.src = PIXEL_PLACEHOLDER; };
+
+      // 計算料理名稱、稀有度與數值疊加（依 Core Keeper 實際烹飪機制）
+      const isSame = ing1.name === ing2.name;
+      const hasFish = ing1.category === 'Fish' || ing2.category === 'Fish';
+      const bothFish = ing1.category === 'Fish' && ing2.category === 'Fish';
+
+      let dishTitle = '';
+      let rarity = 'Common';
+      let rarityLabel = '普通料理 (Common)';
+
+      if (isSame) {
+        dishTitle = `濃縮${ing1.name}特製料理 (Concentrated ${ing1.name} Dish)`;
+        rarity = 'Rare';
+        rarityLabel = '稀有雙倍特化料理 (Rare)';
+      } else if (bothFish) {
+        dishTitle = `${ing1.name}佐${ing2.name}海鮮拼盤 (Seafood Platter)`;
+        rarity = 'Epic';
+        rarityLabel = '史詩雙魚料理 (Epic)';
+      } else if (hasFish) {
+        const fishItem = ing1.category === 'Fish' ? ing1 : ing2;
+        const cropItem = ing1.category === 'Crops' ? ing1 : ing2;
+        dishTitle = `${cropItem.name}風味燉${fishItem.name} (Fillet & Greens)`;
+        rarity = 'Rare';
+        rarityLabel = '稀有海陸料理 (Rare)';
+      } else {
+        dishTitle = `${ing1.name}與${ing2.name}田園濃湯 (Hearty Stew)`;
+        rarity = 'Common';
+        rarityLabel = '普通田園料理 (Common)';
+      }
+
+      // 計算總飽食度與回血
+      const totalFood = (ing1.food || 10) + (ing2.food || 10);
+      const heal1 = parseInt((ing1.healing || '0').replace(/[^0-9]/g, ''), 10) || 15;
+      const heal2 = parseInt((ing2.healing || '0').replace(/[^0-9]/g, ''), 10) || 15;
+      const totalHeal = heal1 + heal2;
+
+      document.getElementById('resTitle').textContent = dishTitle;
+      const rarityEl = document.getElementById('resRarity');
+      rarityEl.className = `rarity-tag rarity-${rarity}`;
+      rarityEl.textContent = rarityLabel;
+
+      document.getElementById('resFood').textContent = `🍖 總飽食度：+${totalFood}`;
+      document.getElementById('resHeal').textContent = `❤️ 總生命回復：+${totalHeal}`;
+
+      // 合併 Buff 列表
+      const combinedBuffs = [];
+      if (isSame) {
+        (ing1.buffs || []).forEach(b => {
+          combinedBuffs.push(`🔥 <strong>雙倍疊加效果：</strong>${b}（效果強化）`);
+        });
+      } else {
+        (ing1.buffs || []).forEach(b => combinedBuffs.push(`<strong>[${ing1.name}]</strong> ${b}`));
+        (ing2.buffs || []).forEach(b => combinedBuffs.push(`<strong>[${ing2.name}]</strong> ${b}`));
+      }
+
+      if (combinedBuffs.length === 0) {
+        combinedBuffs.push('提供基礎飽食度與生命回復效果（無額外戰鬥增益）');
+      }
+
+      document.getElementById('resBuffList').innerHTML = combinedBuffs.map(b => `<li>${b}</li>`).join('');
+    }
+
+    // ================= 渲染流派推薦組合 =================
+    function renderBuilds() {
+      const grid = document.getElementById('buildsGrid');
+      grid.innerHTML = RECOMMENDED_BUILDS.map((b, idx) => `
+        <div class="build-card">
+          <div>
+            <div class="build-header">
+              <h3>${b.title}</h3>
+              <span class="build-tag">${b.tag}</span>
+            </div>
+            <p class="build-desc">${b.desc}</p>
+            <div class="combo-box">
+              <div class="combo-formula">🍲 推薦配方：${b.ing1} ＋ ${b.ing2}</div>
+              <div class="combo-effects">${b.effects}</div>
+            </div>
+          </div>
+          <button class="try-btn" onclick="loadComboToSimulator('${b.ing1}', '${b.ing2}')">放入烹飪模擬器查看數值 →</button>
+        </div>
+      `).join('');
+    }
+
+    window.loadComboToSimulator = function(ing1Name, ing2Name) {
+      const s1 = document.getElementById('slot1Select');
+      const s2 = document.getElementById('slot2Select');
+      if ([...s1.options].some(o => o.value === ing1Name)) s1.value = ing1Name;
+      if ([...s2.options].some(o => o.value === ing2Name)) s2.value = ing2Name;
+      calculateDish();
+
+      // 切換回模擬器分頁並捲動至頂部
+      document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+      document.querySelectorAll('.tab-section').forEach(sec => sec.classList.remove('active'));
+      document.querySelector('[data-tab="simulator"]').classList.add('active');
+      document.getElementById('simulator').classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+
+    // ================= 渲染全食材圖鑑 =================
+    function renderDatabase(list) {
+      const grid = document.getElementById('ingGrid');
+      grid.innerHTML = list.map(item => `
+        <div class="ing-card">
+          <img src="${item.image || PIXEL_PLACEHOLDER}" alt="${item.name}" loading="lazy" onerror="this.onerror=null;this.src='${PIXEL_PLACEHOLDER}';">
+          <span class="build-tag">${item.category === 'Fish' ? '🐟 魚類' : '🌱 農作物'}</span>
+          <h4>${item.name}</h4>
+          <small style="color:var(--text-muted)">🍖 +${item.food} | ❤️ ${item.healing}</small>
+          <div class="ing-buffs">${(item.buffs && item.buffs.length) ? item.buffs.join('<br>') : '基礎食材'}</div>
+        </div>
+      `).join('');
+    }
+
+    function filterDatabase() {
+      const kw = document.getElementById('dbSearch').value.toLowerCase();
+      const cat = document.getElementById('dbCat').value;
+      const filtered = allIngredients.filter(item => {
+        const matchCat = cat === 'ALL' || item.category === cat;
+        const text = `${item.name} ${(item.buffs || []).join(' ')} ${item.biome}`.toLowerCase();
+        return matchCat && text.includes(kw);
+      });
+      renderDatabase(filtered);
+    }
+
+    document.getElementById('dbSearch').addEventListener('input', filterDatabase);
+    document.getElementById('dbCat').addEventListener('change', filterDatabase);
+
+    // 分頁切換邏輯
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-section').forEach(s => s.classList.remove('active'));
+        btn.classList.add('active');
+        document.getElementById(btn.getAttribute('data-tab')).classList.add('active');
+      });
+    });
+
+    init();
+  </script>
+</body>
+</html>
