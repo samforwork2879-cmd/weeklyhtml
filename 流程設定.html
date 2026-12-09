@@ -1,0 +1,1451 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>各表單流程設定系統</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-app: #f4f6f9;
+      --border-color: #dee2e6;
+      --primary-soft: #e7f1ff;
+    }
+    html, body {
+      height: 100%;
+      background-color: var(--bg-app);
+      font-family: "Microsoft JhengHei", "PingFang TC", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      overflow: hidden;
+    }
+    .app-header {
+      height: 54px;
+      background: #1e293b;
+      color: #fff;
+      border-bottom: 1px solid #0f172a;
+    }
+    .main-workspace {
+      height: calc(100vh - 54px);
+      display: flex;
+      overflow: hidden;
+    }
+    .pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: #fff;
+      border-right: 1px solid var(--border-color);
+    }
+    .pane:last-child {
+      border-right: none;
+    }
+    .pane-left {
+      width: 25%;
+      min-width: 280px;
+      max-width: 350px;
+      background: #f8fafc;
+    }
+    .pane-center {
+      width: 38%;
+      min-width: 390px;
+    }
+    .pane-right {
+      width: 37%;
+      min-width: 400px;
+      background: #f8fafc;
+    }
+    .pane-header {
+      padding: 12px 16px;
+      background: #fff;
+      border-bottom: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+    .pane-body {
+      padding: 16px;
+      overflow-y: auto;
+      flex-grow: 1;
+    }
+    .pane-footer {
+      padding: 10px 16px;
+      background: #f8fafc;
+      border-top: 1px solid var(--border-color);
+      flex-shrink: 0;
+    }
+    .flow-item {
+      cursor: pointer;
+      border: 1px solid #e2e8f0;
+      border-left: 4px solid transparent;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      transition: all 0.15s ease;
+    }
+    .flow-item:hover {
+      border-color: #cbd5e1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.04);
+    }
+    .flow-item.active {
+      background: var(--primary-soft);
+      border-color: #93c5fd;
+      border-left-color: #2563eb;
+    }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #334155;
+      letter-spacing: 0.5px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .condition-row {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 6px;
+    }
+    .logic-connector {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 8px 0;
+    }
+    .stage-wrapper {
+      position: relative;
+      padding-left: 28px;
+      margin-bottom: 16px;
+    }
+    .stage-wrapper::before {
+      content: "";
+      position: absolute;
+      left: 11px;
+      top: 28px;
+      bottom: -20px;
+      width: 2px;
+      background: #cbd5e1;
+    }
+    .stage-wrapper:last-child::before {
+      display: none;
+    }
+    .stage-badge {
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #2563eb;
+      color: #fff;
+      font-weight: 700;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1;
+      box-shadow: 0 0 0 3px #f8fafc;
+    }
+    .stage-card {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 12px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.03);
+    }
+    .proxy-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 8px;
+      margin-bottom: 8px;
+    }
+    .proxy-box.disabled {
+      opacity: 0.65;
+      background: #f1f5f9;
+    }
+    .form-control[readonly] {
+      background-color: #f1f5f9;
+      color: #475569;
+      font-family: Consolas, Monaco, monospace;
+      font-weight: 600;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 頂部導覽列 -->
+  <header class="app-header px-3 d-flex align-items-center justify-content-between">
+    <div class="d-flex align-items-center gap-2">
+      <i class="bi bi-diagram-3-fill fs-5 text-info"></i>
+      <span class="fw-bold fs-6">各表單流程設定管理</span>
+      <span id="dirtyBadge" class="badge bg-warning text-dark d-none">有未儲存變更</span>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <button type="button" class="btn btn-info btn-sm text-dark fw-semibold" onclick="openSimulationModal()">
+        <i class="bi bi-play-circle me-1"></i>流程試算
+      </button>
+      <button type="button" class="btn btn-outline-light btn-sm" onclick="openJsonModal()">
+        <i class="bi bi-filetype-json me-1"></i>檢視 JSON
+      </button>
+      <button type="button" class="btn btn-success btn-sm px-3 fw-semibold" onclick="saveCurrentFlow()">
+        <i class="bi bi-check2-circle me-1"></i>儲存目前設定
+      </button>
+    </div>
+  </header>
+
+  <!-- 三欄式主工作區 -->
+  <div class="main-workspace">
+
+    <!-- 左欄：流程設定主檔清單 -->
+    <section class="pane pane-left">
+      <div class="pane-header">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <span class="fw-bold text-dark"><i class="bi bi-list-ul me-1 text-primary"></i>流程設定主檔清單</span>
+          <button type="button" class="btn btn-primary btn-sm" onclick="guardedAction(() => createNewFlow())">
+            <i class="bi bi-plus-lg me-1"></i>新增流程
+          </button>
+        </div>
+        <div class="input-group input-group-sm mb-2">
+          <span class="input-group-text bg-white"><i class="bi bi-search text-muted"></i></span>
+          <input type="text" id="searchInput" class="form-control" placeholder="搜尋流程名稱、ID、系統或表單..." oninput="renderFlowList()" />
+        </div>
+        <div class="btn-group btn-group-sm w-100" role="group">
+          <input type="radio" class="btn-check" name="statusFilter" id="filterAll" value="ALL" checked onchange="renderFlowList()">
+          <label class="btn btn-outline-secondary" for="filterAll">全部</label>
+          <input type="radio" class="btn-check" name="statusFilter" id="filterActive" value="ACTIVE" onchange="renderFlowList()">
+          <label class="btn btn-outline-secondary" for="filterActive">啟用中</label>
+          <input type="radio" class="btn-check" name="statusFilter" id="filterInactive" value="INACTIVE" onchange="renderFlowList()">
+          <label class="btn btn-outline-secondary" for="filterInactive">停用/未生效</label>
+        </div>
+      </div>
+
+      <div class="pane-body" id="flowListContainer"></div>
+    </section>
+
+    <!-- 中欄：流程設定主檔明細 + 特殊條件設定 -->
+    <section class="pane pane-center">
+      <div class="pane-header d-flex justify-content-between align-items-center">
+        <span class="fw-bold text-dark"><i class="bi bi-sliders me-1 text-primary"></i>流程主檔與特殊條件設定</span>
+        <div class="d-flex gap-1">
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="duplicateCurrentFlow()" title="複製此流程">
+            <i class="bi bi-copy me-1"></i>複製
+          </button>
+          <button type="button" class="btn btn-outline-danger btn-sm" onclick="deleteCurrentFlow()" title="刪除此流程">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="pane-body" id="centerFormContainer">
+        <div class="section-title">
+          <i class="bi bi-card-heading text-primary"></i>
+          <span>流程設定主檔 (Master)</span>
+        </div>
+
+        <div class="row g-2 mb-3">
+          <div class="col-md-5">
+            <label class="form-label small text-muted mb-1">流程ID <span class="badge bg-light text-secondary border">系統唯讀</span></label>
+            <input type="text" id="fieldFlowId" class="form-control form-control-sm" readonly />
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-semibold mb-1">是否啟用</label>
+            <div class="form-check form-switch pt-1">
+              <input class="form-check-input" type="checkbox" id="fieldIsActive" onchange="syncMasterField('是否啟用', this.checked)">
+              <label class="form-check-label small fw-semibold" id="fieldIsActiveLabel" for="fieldIsActive">啟用</label>
+            </div>
+          </div>
+          <div class="col-md-3 d-flex align-items-end">
+            <span class="badge bg-light text-muted border w-100 py-2 text-center" id="masterStatusPill">-</span>
+          </div>
+
+          <div class="col-md-12">
+            <label class="form-label small fw-semibold mb-1">流程名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="fieldFlowName" class="form-control form-control-sm" placeholder="例如：NIC 移倉單高金額審核流程" oninput="syncMasterField('流程名稱', this.value)" />
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">套用系統 <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+              <select id="fieldSystem" class="form-select form-select-sm" onchange="syncMasterField('套用系統', this.value)"></select>
+              <button type="button" class="btn btn-outline-primary" onclick="openAddSystemModal()" title="新增套用系統並測試連線">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">套用表單 <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+              <select id="fieldForm" class="form-select form-select-sm" onchange="syncMasterField('套用表單', this.value)"></select>
+              <button type="button" class="btn btn-outline-primary" onclick="openAddFormModal()" title="新增套用表單">
+                <i class="bi bi-plus-lg"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">啟用日期</label>
+            <input type="datetime-local" id="fieldStartDate" class="form-control form-control-sm" onchange="syncMasterField('啟用日期', this.value)" />
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">終止日期</label>
+            <input type="datetime-local" id="fieldEndDate" class="form-control form-control-sm" onchange="syncMasterField('終止日期', this.value)" />
+          </div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center section-title mt-4">
+          <div>
+            <i class="bi bi-funnel-fill text-warning"></i>
+            <span>特殊條件設定 (支援 AND / OR 組合)</span>
+          </div>
+          <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2" onclick="addCondition()">
+            <i class="bi bi-plus-circle me-1"></i>新增條件
+          </button>
+        </div>
+
+        <div id="conditionsContainer"></div>
+      </div>
+
+      <div class="pane-footer d-flex justify-content-between align-items-center small text-muted">
+        <span><i class="bi bi-person-badge me-1"></i>建立人員：<strong id="metaCreator" class="text-dark">-</strong></span>
+        <span><i class="bi bi-clock me-1"></i>建立時間：<span id="metaCreatedAt">-</span></span>
+      </div>
+    </section>
+
+    <!-- 右欄：流程關卡設定 -->
+    <section class="pane pane-right">
+      <div class="pane-header d-flex justify-content-between align-items-center">
+        <div>
+          <span class="fw-bold text-dark"><i class="bi bi-diagram-2-fill me-1 text-primary"></i>流程關卡設定</span>
+          <span class="badge bg-primary-subtle text-primary border border-primary-subtle ms-1" id="stageCountBadge">0 關</span>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" onclick="addStage()">
+          <i class="bi bi-plus-lg me-1"></i>新增關卡
+        </button>
+      </div>
+
+      <div class="pane-body" id="stagesContainer"></div>
+    </section>
+
+  </div>
+
+  <!-- Modal 1：新增套用系統 + 後台測試連線 -->
+  <div class="modal fade" id="addSystemModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-hdd-network me-1 text-primary"></i>新增套用系統並測試連線</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">系統代碼 <span class="text-danger">*</span></label>
+            <input type="text" id="newSysCode" class="form-control form-control-sm font-monospace" placeholder="例如：WMS_CORE" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">系統名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="newSysName" class="form-control form-control-sm" placeholder="例如：倉儲管理核心系統" />
+          </div>
+          <div class="mb-3">
+            <label class="form-label small fw-semibold mb-1">後台連線端點 / API URL <span class="text-danger">*</span></label>
+            <input type="text" id="newSysEndpoint" class="form-control form-control-sm font-monospace" value="https://api.internal.nic.local/wms/health" />
+          </div>
+          <div class="form-check bg-light border rounded p-2 px-4">
+            <input class="form-check-input" type="checkbox" id="simFailCheck">
+            <label class="form-check-label small text-danger fw-semibold" for="simFailCheck">
+              模擬後台連線失敗（測試錯誤彈窗用）
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitNewSystem()">
+            <i class="bi bi-plug me-1"></i>測試連線並新增
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 2：新增套用表單 -->
+  <div class="modal fade" id="addFormModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-file-earmark-plus me-1 text-primary"></i>新增套用表單</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">所屬套用系統</label>
+            <select id="newFormSystem" class="form-select form-select-sm"></select>
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">表單代碼 <span class="text-danger">*</span></label>
+            <input type="text" id="newFormCode" class="form-control form-control-sm font-monospace" placeholder="例如：PK_揀貨單" />
+          </div>
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">表單名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="newFormName" class="form-control form-control-sm" placeholder="例如：出貨揀貨異動單" />
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitNewForm()">
+            <i class="bi bi-check-lg me-1"></i>確認新增表單
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3：動態新增「簽核對象部門」 -->
+  <div class="modal fade" id="addDeptModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-building-add me-1 text-primary"></i>新增簽核對象部門</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">部門代碼 <span class="text-danger">*</span></label>
+            <input type="text" id="newDeptCode" class="form-control form-control-sm font-monospace" placeholder="例如：L309_PKG" />
+          </div>
+          <div class="mb-1">
+            <label class="form-label small fw-semibold mb-1">部門名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="newDeptName" class="form-control form-control-sm" placeholder="例如：L309 包裝作業組" />
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitNewDept()">新增</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4：動態新增「簽核對象層級」 -->
+  <div class="modal fade" id="addLevelModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-person-badge me-1 text-primary"></i>新增簽核對象層級</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">層級代碼 <span class="text-danger">*</span></label>
+            <input type="text" id="newLevelCode" class="form-control form-control-sm font-monospace" placeholder="例如：LVL_2_5" />
+          </div>
+          <div class="mb-1">
+            <label class="form-label small fw-semibold mb-1">層級名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="newLevelName" class="form-control form-control-sm" placeholder="例如：副課長" />
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitNewLevel()">新增</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 5：流程模擬試算 -->
+  <div class="modal fade" id="simModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-play-circle-fill me-1 text-info"></i>流程條件與關卡試算模擬</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="row g-2 mb-3">
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">套用系統</label>
+              <select id="simSys" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small fw-semibold mb-1">套用表單</label>
+              <select id="simForm" class="form-select form-select-sm"></select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">公司名稱</label>
+              <input type="text" id="simCompany" class="form-control form-control-sm" value="NIC" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">利潤中心</label>
+              <input type="text" id="simProfitCenter" class="form-control form-control-sm" value="L309" />
+            </div>
+            <div class="col-md-2">
+              <label class="form-label small fw-semibold mb-1">單據總金額</label>
+              <input type="number" id="simAmount" class="form-control form-control-sm" value="80000" />
+            </div>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm mb-3" onclick="runFlowSimulation()">
+            <i class="bi bi-cpu me-1"></i>執行試算比對
+          </button>
+          <div id="simResultBox" class="border rounded p-3 bg-light small">
+            請輸入單據模擬條件後點擊「執行試算比對」。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 6：JSON 結構預覽 -->
+  <div class="modal fade" id="jsonModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-code-slash me-1"></i>資料表關聯 JSON 結構預覽</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body bg-dark text-light p-3">
+          <pre id="jsonOutput" class="mb-0 small" style="font-family: Consolas, monospace; color: #a5f3fc;"></pre>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" onclick="copyJson()">
+            <i class="bi bi-clipboard me-1"></i>複製 JSON
+          </button>
+          <button type="button" class="btn btn-primary btn-sm" data-bs-dismiss="modal">關閉</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <script>
+    let systems = [
+      { code: "ERP_INV", name: "庫存與訂單系統", endpoint: "https://api.internal.nic.local/erp-inv/ping" },
+      { code: "ERP_PUR", name: "採購管理系統", endpoint: "https://api.internal.nic.local/erp-pur/ping" },
+      { code: "ERP_FIN", name: "財務請款系統", endpoint: "https://api.internal.nic.local/erp-fin/ping" }
+    ];
+
+    let forms = [
+      { code: "TR_移倉單", name: "TR_移倉單", systemCode: "ERP_INV" },
+      { code: "SC_改狀況別單", name: "SC_改狀況別單", systemCode: "ERP_INV" },
+      { code: "RP_改包裝單", name: "RP_改包裝單", systemCode: "ERP_INV" },
+      { code: "PO_採購申請單", name: "PO_採購申請單", systemCode: "ERP_PUR" }
+    ];
+
+    // 部門與層級改為可動態新增
+    let departments = [
+      { code: "APPLY_DEPT", name: "申請人所屬部門 (動態)" },
+      { code: "L309_WH", name: "L309 倉儲物流課" },
+      { code: "L309_QC", name: "L309 品保檢驗課" },
+      { code: "PUR_DEPT", name: "採購部" },
+      { code: "FIN_DEPT", name: "財務會計部" }
+    ];
+
+    let levels = [
+      { code: "LVL_1", name: "經辦 / 專員" },
+      { code: "LVL_2", name: "課長" },
+      { code: "LVL_3", name: "課主管 / 副理" },
+      { code: "LVL_4", name: "部門經理" },
+      { code: "LVL_5", name: "處長 / 協理" }
+    ];
+
+    const DICT = {
+      sourceTypes: [
+        { code: "DEPT_LEVEL", name: "部門 + 層級" },
+        { code: "SPECIFIC_EMP", name: "指定人員 (工號)" },
+        { code: "FORM_FIELD", name: "依表單欄位帶出" }
+      ],
+      formFieldsForApprover: [
+        { code: "APPLY_EMP_MGR", name: "申請人直屬主管" },
+        { code: "WH_SUPERVISOR", name: "單據指定倉管主管" },
+        { code: "COST_CENTER_OWNER", name: "成本中心負責人" }
+      ],
+      conditionFields: [
+        { code: "公司名稱", name: "公司名稱 (Company)" },
+        { code: "利潤中心", name: "利潤中心 (ProfitCenter)" },
+        { code: "單據總金額", name: "單據總金額 (TotalAmount)" },
+        { code: "目標狀況別", name: "目標狀況別 (TargetStatus)" }
+      ],
+      operators: ["=", "!=", ">", ">=", "<", "<=", "IN", "LIKE"],
+      signModes: [
+        { code: 0, label: "0：一人簽" },
+        { code: 1, label: "1：全簽" },
+        { code: 2, label: "2：通知" }
+      ],
+      returnModes: [
+        { code: "0", label: "0：無設定" },
+        { code: "1", label: "1：退回上一層" },
+        { code: "2", label: "2：整張重跑流程" }
+      ]
+    };
+
+    let flowList = [
+      {
+        流程ID: "WF-202612-001",
+        是否啟用: true,
+        流程名稱: "NIC 移倉單高金額審核流程",
+        套用系統: "ERP_INV",
+        套用表單: "TR_移倉單",
+        啟用日期: "2026-01-01T00:00",
+        終止日期: "2026-12-31T23:59",
+        建立人員: "A1042 林志明",
+        建立時間: "2026-11-18 09:30:00",
+        特殊條件設定: [
+          { 特殊條件ID: "COND-001", 特殊條件: "公司名稱", 運算符: "=", 內容: "NIC", 邏輯運算: "AND" },
+          { 特殊條件ID: "COND-002", 特殊條件: "利潤中心", 運算符: "=", 內容: "L309", 邏輯運算: "AND" },
+          { 特殊條件ID: "COND-003", 特殊條件: "單據總金額", 運算符: ">=", 內容: "50000", 邏輯運算: "AND" }
+        ],
+        流程關卡設定: [
+          {
+            流程ID: "WF-202612-001",
+            流程關卡順序: 1,
+            關卡名稱: "申請部門課長初審",
+            簽核來源類型: "DEPT_LEVEL",
+            簽核對象部門: "APPLY_DEPT",
+            簽核對象層級: "LVL_2",
+            指定人員工號: "",
+            表單簽核欄位: "",
+            簽核模式: 0,
+            代理啟用: true,
+            代理對象部門: "APPLY_DEPT",
+            代理對象層級: "LVL_3",
+            退回機制: "0"
+          },
+          {
+            流程ID: "WF-202612-001",
+            流程關卡順序: 2,
+            關卡名稱: "倉儲課主管複核",
+            簽核來源類型: "DEPT_LEVEL",
+            簽核對象部門: "L309_WH",
+            簽核對象層級: "LVL_3",
+            指定人員工號: "",
+            表單簽核欄位: "",
+            簽核模式: 1,
+            代理啟用: false,
+            代理對象部門: "",
+            代理對象層級: "",
+            退回機制: "1"
+          }
+        ]
+      },
+      {
+        流程ID: "WF-202612-002",
+        是否啟用: false,
+        流程名稱: "改狀況別(轉報廢)暫停中流程",
+        套用系統: "ERP_INV",
+        套用表單: "SC_改狀況別單",
+        啟用日期: "2026-03-01T08:00",
+        終止日期: "2027-12-31T23:59",
+        建立人員: "B2088 陳怡君",
+        建立時間: "2026-11-22 14:15:00",
+        特殊條件設定: [
+          { 特殊條件ID: "COND-011", 特殊條件: "目標狀況別", 運算符: "=", 內容: "SCRAP_報廢", 邏輯運算: "AND" }
+        ],
+        流程關卡設定: [
+          {
+            流程ID: "WF-202612-002",
+            流程關卡順序: 1,
+            關卡名稱: "品保主管核准",
+            簽核來源類型: "SPECIFIC_EMP",
+            簽核對象部門: "L309_QC",
+            簽核對象層級: "LVL_3",
+            指定人員工號: "E0891 許雅婷",
+            表單簽核欄位: "",
+            簽核模式: 0,
+            代理啟用: false,
+            代理對象部門: "",
+            代理對象層級: "",
+            退回機制: "0"
+          }
+        ]
+      }
+    ];
+
+    let selectedFlowId = flowList[0].流程ID;
+    let isDirty = false;
+    let addSystemModalInstance = null;
+    let addFormModalInstance = null;
+    let addDeptModalInstance = null;
+    let addLevelModalInstance = null;
+    let targetStageIdxForModal = 0;
+
+    function markDirty(dirty = true) {
+      isDirty = dirty;
+      document.getElementById("dirtyBadge").classList.toggle("d-none", !dirty);
+    }
+
+    async function guardedAction(fn) {
+      if (!isDirty) {
+        fn();
+        return;
+      }
+      const res = await Swal.fire({
+        icon: "question",
+        title: "目前有未儲存的變更",
+        text: "切換或新增流程將放棄尚未儲存的修改，確定要繼續嗎？",
+        showCancelButton: true,
+        confirmButtonText: "放棄變更並繼續",
+        cancelButtonText: "留在此頁儲存"
+      });
+      if (res.isConfirmed) {
+        markDirty(false);
+        fn();
+      }
+    }
+
+    function getFlowStatus(flow) {
+      if (flow.是否啟用 === false) {
+        return { code: "DISABLED", label: "已停用", badgeClass: "bg-danger-subtle text-danger border border-danger-subtle" };
+      }
+      const now = new Date();
+      const start = flow.啟用日期 ? new Date(flow.啟用日期) : null;
+      const end = flow.終止日期 ? new Date(flow.終止日期) : null;
+      if (start && now < start) return { code: "PENDING", label: "未生效", badgeClass: "bg-warning-subtle text-warning-emphasis border border-warning-subtle" };
+      if (end && now > end) return { code: "EXPIRED", label: "已逾期", badgeClass: "bg-secondary-subtle text-secondary border border-secondary-subtle" };
+      return { code: "ACTIVE", label: "啟用中", badgeClass: "bg-success-subtle text-success border border-success-subtle" };
+    }
+
+    function getCurrentFlow() {
+      return flowList.find(f => f.流程ID === selectedFlowId);
+    }
+
+    function renderSystemAndFormSelects(selectedSysCode, selectedFormCode) {
+      document.getElementById("fieldSystem").innerHTML = systems.map(s =>
+        `<option value="${s.code}" ${s.code === selectedSysCode ? "selected" : ""}>${s.code} (${s.name})</option>`
+      ).join("");
+
+      document.getElementById("fieldForm").innerHTML = forms.map(f =>
+        `<option value="${f.code}" ${f.code === selectedFormCode ? "selected" : ""}>${f.name}</option>`
+      ).join("");
+    }
+
+    function renderFlowList() {
+      const keyword = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filterType = document.querySelector('input[name="statusFilter"]:checked').value;
+      const container = document.getElementById("flowListContainer");
+
+      const filtered = flowList.filter(flow => {
+        const status = getFlowStatus(flow);
+        if (filterType === "ACTIVE" && status.code !== "ACTIVE") return false;
+        if (filterType === "INACTIVE" && status.code === "ACTIVE") return false;
+
+        if (!keyword) return true;
+        return (
+          flow.流程ID.toLowerCase().includes(keyword) ||
+          flow.流程名稱.toLowerCase().includes(keyword) ||
+          flow.套用系統.toLowerCase().includes(keyword) ||
+          flow.套用表單.toLowerCase().includes(keyword)
+        );
+      });
+
+      if (filtered.length === 0) {
+        container.innerHTML = `<div class="text-center text-muted py-5 small"><i class="bi bi-inbox fs-3 d-block mb-2"></i>找不到符合條件的流程設定</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(flow => {
+        const isActive = flow.流程ID === selectedFlowId;
+        const status = getFlowStatus(flow);
+        return `
+          <div class="flow-item ${isActive ? "active" : ""}" onclick="guardedAction(() => selectFlow('${flow.流程ID}'))">
+            <div class="d-flex justify-content-between align-items-start mb-1">
+              <span class="badge bg-light text-dark border font-monospace">${flow.流程ID}</span>
+              <span class="badge ${status.badgeClass}">${status.label}</span>
+            </div>
+            <div class="fw-bold text-dark mb-1 text-truncate" title="${flow.流程名稱}">${flow.流程名稱 || "(未命名流程)"}</div>
+            <div class="d-flex flex-wrap gap-1 small text-muted mb-2">
+              <span class="badge bg-secondary-subtle text-secondary-emphasis fw-normal">${flow.套用系統}</span>
+              <span class="badge bg-info-subtle text-info-emphasis fw-normal">${flow.套用表單}</span>
+            </div>
+            <div class="d-flex justify-content-between align-items-center small text-muted border-top pt-1">
+              <span><i class="bi bi-funnel me-1"></i>條件: ${flow.特殊條件設定.length}</span>
+              <span><i class="bi bi-layers me-1"></i>關卡: ${flow.流程關卡設定.length}</span>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function selectFlow(id) {
+      selectedFlowId = id;
+      markDirty(false);
+      renderFlowList();
+      renderCenterForm();
+      renderStages();
+    }
+
+    function renderCenterForm() {
+      const flow = getCurrentFlow();
+      if (!flow) return;
+
+      const status = getFlowStatus(flow);
+      document.getElementById("fieldFlowId").value = flow.流程ID;
+      document.getElementById("fieldIsActive").checked = Boolean(flow.是否啟用);
+      document.getElementById("fieldIsActiveLabel").textContent = flow.是否啟用 ? "啟用中" : "已停用";
+      document.getElementById("masterStatusPill").className = `badge ${status.badgeClass} w-100 py-2 text-center`;
+      document.getElementById("masterStatusPill").textContent = status.label;
+
+      document.getElementById("fieldFlowName").value = flow.流程名稱;
+      renderSystemAndFormSelects(flow.套用系統, flow.套用表單);
+      document.getElementById("fieldStartDate").value = flow.啟用日期;
+      document.getElementById("fieldEndDate").value = flow.終止日期;
+      document.getElementById("metaCreator").textContent = flow.建立人員;
+      document.getElementById("metaCreatedAt").textContent = flow.建立時間;
+
+      renderConditions();
+    }
+
+    function renderConditions() {
+      const flow = getCurrentFlow();
+      const container = document.getElementById("conditionsContainer");
+
+      if (!flow.特殊條件設定 || flow.特殊條件設定.length === 0) {
+        container.innerHTML = `
+          <div class="text-center border border-dashed rounded p-4 text-muted small bg-light">
+            目前無特殊條件限制（預設適用該表單所有單據）
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = flow.特殊條件設定.map((cond, idx) => {
+        const fieldOptions = DICT.conditionFields.map(f =>
+          `<option value="${f.code}" ${cond.特殊條件 === f.code ? "selected" : ""}>${f.name}</option>`
+        ).join("");
+        const opOptions = DICT.operators.map(op =>
+          `<option value="${op}" ${cond.運算符 === op ? "selected" : ""}>${op}</option>`
+        ).join("");
+
+        const isInOp = cond.運算符 === "IN";
+        const placeholderText = isInOp ? "多值請用逗號分隔，如：NIC,L309" : "輸入比對值...";
+        const hasNext = idx < flow.特殊條件設定.length - 1;
+
+        return `
+          <div class="condition-row">
+            <div class="d-flex justify-content-between align-items-center mb-1">
+              <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle font-monospace">${cond.特殊條件ID}</span>
+              <button type="button" class="btn btn-link text-danger p-0 text-decoration-none small" onclick="removeCondition(${idx})">
+                <i class="bi bi-x-circle"></i> 移除
+              </button>
+            </div>
+            <div class="row g-1 align-items-center">
+              <div class="col-5">
+                <select class="form-select form-select-sm" onchange="updateCondition(${idx}, '特殊條件', this.value)">
+                  ${fieldOptions}
+                </select>
+              </div>
+              <div class="col-3">
+                <select class="form-select form-select-sm font-monospace text-center fw-bold" onchange="updateCondition(${idx}, '運算符', this.value)">
+                  ${opOptions}
+                </select>
+              </div>
+              <div class="col-4">
+                <input type="text" class="form-control form-control-sm" placeholder="${placeholderText}" value="${cond.內容}" oninput="updateCondition(${idx}, '內容', this.value)" />
+              </div>
+            </div>
+            ${isInOp ? `<div class="form-text text-primary" style="font-size:11px;">提示：IN 運算符支援以逗號「,」分隔多個比對值。</div>` : ""}
+          </div>
+          ${hasNext ? `
+            <div class="logic-connector">
+              <select class="form-select form-select-sm w-auto fw-bold text-primary border-primary-subtle bg-primary-subtle py-0" onchange="updateCondition(${idx}, '邏輯運算', this.value)">
+                <option value="AND" ${cond.邏輯運算 === "AND" ? "selected" : ""}>且 (AND)</option>
+                <option value="OR" ${cond.邏輯運算 === "OR" ? "selected" : ""}>或 (OR)</option>
+              </select>
+            </div>
+          ` : ""}
+        `;
+      }).join("");
+    }
+
+    function renderStages() {
+      const flow = getCurrentFlow();
+      const container = document.getElementById("stagesContainer");
+      const stages = flow.流程關卡設定;
+      document.getElementById("stageCountBadge").textContent = `${stages.length} 關`;
+
+      if (stages.length === 0) {
+        container.innerHTML = `
+          <div class="text-center border rounded p-5 text-muted bg-white">
+            <i class="bi bi-diagram-2 fs-2 d-block mb-2 text-secondary"></i>
+            <div class="mb-2">尚未設定任何簽核關卡</div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="addStage()">
+              <i class="bi bi-plus-lg me-1"></i>建立第 1 關
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = stages.map((stage, idx) => {
+        const sourceType = stage.簽核來源類型 || "DEPT_LEVEL";
+        const sourceOptions = DICT.sourceTypes.map(t =>
+          `<option value="${t.code}" ${sourceType === t.code ? "selected" : ""}>${t.name}</option>`
+        ).join("");
+
+        const deptOptions = departments.map(d =>
+          `<option value="${d.code}" ${stage.簽核對象部門 === d.code ? "selected" : ""}>${d.name}</option>`
+        ).join("");
+        const levelOptions = levels.map(l =>
+          `<option value="${l.code}" ${stage.簽核對象層級 === l.code ? "selected" : ""}>${l.name}</option>`
+        ).join("");
+        const formFieldOptions = DICT.formFieldsForApprover.map(ff =>
+          `<option value="${ff.code}" ${stage.表單簽核欄位 === ff.code ? "selected" : ""}>${ff.name}</option>`
+        ).join("");
+
+        const proxyEnabled = Boolean(stage.代理啟用);
+        const proxyDeptOptions = `<option value="">(請選擇代理部門)</option>` + departments.map(d =>
+          `<option value="${d.code}" ${stage.代理對象部門 === d.code ? "selected" : ""}>${d.name}</option>`
+        ).join("");
+        const proxyLevelOptions = `<option value="">(請選擇代理層級)</option>` + levels.map(l =>
+          `<option value="${l.code}" ${stage.代理對象層級 === l.code ? "selected" : ""}>${l.name}</option>`
+        ).join("");
+
+        const signModeOptions = DICT.signModes.map(m =>
+          `<option value="${m.code}" ${Number(stage.簽核模式) === m.code ? "selected" : ""}>${m.label}</option>`
+        ).join("");
+        const returnModeOptions = DICT.returnModes.map(r =>
+          `<option value="${r.code}" ${String(stage.退回機制) === r.code ? "selected" : ""}>${r.label}</option>`
+        ).join("");
+
+        let approverInputHtml = "";
+        if (sourceType === "DEPT_LEVEL") {
+          approverInputHtml = `
+            <div class="row g-2 mb-2">
+              <div class="col-6">
+                <label class="form-label small text-muted mb-0">簽核對象部門</label>
+                <div class="input-group input-group-sm">
+                  <select class="form-select form-select-sm" onchange="updateStage(${idx}, '簽核對象部門', this.value)">${deptOptions}</select>
+                  <button type="button" class="btn btn-outline-secondary" onclick="openAddDeptModal(${idx})" title="新增部門"><i class="bi bi-plus"></i></button>
+                </div>
+              </div>
+              <div class="col-6">
+                <label class="form-label small text-muted mb-0">簽核對象層級</label>
+                <div class="input-group input-group-sm">
+                  <select class="form-select form-select-sm" onchange="updateStage(${idx}, '簽核對象層級', this.value)">${levelOptions}</select>
+                  <button type="button" class="btn btn-outline-secondary" onclick="openAddLevelModal(${idx})" title="新增層級"><i class="bi bi-plus"></i></button>
+                </div>
+              </div>
+            </div>
+          `;
+        } else if (sourceType === "SPECIFIC_EMP") {
+          approverInputHtml = `
+            <div class="mb-2">
+              <label class="form-label small text-muted mb-0">指定簽核人員（工號 / 姓名）</label>
+              <input type="text" class="form-control form-control-sm" placeholder="例如：E0891 許雅婷" value="${stage.指定人員工號 || ""}" oninput="updateStage(${idx}, '指定人員工號', this.value)" />
+            </div>
+          `;
+        } else {
+          approverInputHtml = `
+            <div class="mb-2">
+              <label class="form-label small text-muted mb-0">依表單欄位帶出簽核對象</label>
+              <select class="form-select form-select-sm" onchange="updateStage(${idx}, '表單簽核欄位', this.value)">${formFieldOptions}</select>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="stage-wrapper">
+            <div class="stage-badge">${stage.流程關卡順序}</div>
+            <div class="stage-card">
+              <div class="d-flex justify-content-between align-items-center pb-2 mb-2 border-bottom">
+                <div class="d-flex align-items-center gap-2 flex-grow-1 me-2">
+                  <span class="fw-bold text-dark text-nowrap">第 ${stage.流程關卡順序} 關</span>
+                  <input type="text" class="form-control form-control-sm" placeholder="關卡名稱（選填，如：課長初審）" value="${stage.關卡名稱 || ""}" oninput="updateStage(${idx}, '關卡名稱', this.value)" />
+                </div>
+                <div class="btn-group btn-group-sm">
+                  <button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="moveStage(${idx}, -1)" ${idx === 0 ? "disabled" : ""}><i class="bi bi-arrow-up"></i></button>
+                  <button type="button" class="btn btn-outline-secondary py-0 px-2" onclick="moveStage(${idx}, 1)" ${idx === stages.length - 1 ? "disabled" : ""}><i class="bi bi-arrow-down"></i></button>
+                  <button type="button" class="btn btn-outline-danger py-0 px-2" onclick="removeStage(${idx})"><i class="bi bi-trash"></i></button>
+                </div>
+              </div>
+
+              <div class="mb-2">
+                <label class="form-label small fw-semibold text-muted mb-0">簽核對象來源類型</label>
+                <select class="form-select form-select-sm" onchange="updateStage(${idx}, '簽核來源類型', this.value)">${sourceOptions}</select>
+              </div>
+
+              ${approverInputHtml}
+
+              <!-- 代理對象區塊（含啟用開關） -->
+              <div class="proxy-box ${proxyEnabled ? "" : "disabled"}">
+                <div class="d-flex justify-content-between align-items-center mb-1">
+                  <span class="small fw-semibold text-secondary"><i class="bi bi-person-check me-1"></i>代理對象設定</span>
+                  <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="proxySwitch_${idx}" ${proxyEnabled ? "checked" : ""} onchange="updateStage(${idx}, '代理啟用', this.checked)">
+                    <label class="form-check-label small fw-semibold ${proxyEnabled ? "text-success" : "text-muted"}" for="proxySwitch_${idx}">
+                      ${proxyEnabled ? "已啟用" : "未啟用"}
+                    </label>
+                  </div>
+                </div>
+                <div class="row g-2">
+                  <div class="col-6">
+                    <select class="form-select form-select-sm" ${proxyEnabled ? "" : "disabled"} onchange="updateStage(${idx}, '代理對象部門', this.value)">${proxyDeptOptions}</select>
+                  </div>
+                  <div class="col-6">
+                    <select class="form-select form-select-sm" ${proxyEnabled ? "" : "disabled"} onchange="updateStage(${idx}, '代理對象層級', this.value)">${proxyLevelOptions}</select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="row g-2 pt-1 border-top mt-1">
+                <div class="col-6">
+                  <label class="form-label small fw-semibold text-primary mb-0">簽核模式</label>
+                  <select class="form-select form-select-sm" onchange="updateStage(${idx}, '簽核模式', Number(this.value))">${signModeOptions}</select>
+                </div>
+                <div class="col-6">
+                  <label class="form-label small fw-semibold text-secondary mb-0">退回機制</label>
+                  <select class="form-select form-select-sm" onchange="updateStage(${idx}, '退回機制', this.value)">${returnModeOptions}</select>
+                </div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openAddDeptModal(stageIdx) {
+      targetStageIdxForModal = stageIdx;
+      document.getElementById("newDeptCode").value = "";
+      document.getElementById("newDeptName").value = "";
+      if (!addDeptModalInstance) addDeptModalInstance = new bootstrap.Modal(document.getElementById("addDeptModal"));
+      addDeptModalInstance.show();
+    }
+
+    function submitNewDept() {
+      const code = document.getElementById("newDeptCode").value.trim().toUpperCase();
+      const name = document.getElementById("newDeptName").value.trim();
+      if (!code || !name) {
+        Swal.fire({ icon: "warning", title: "請填寫部門代碼與名稱" });
+        return;
+      }
+      if (departments.some(d => d.code === code)) {
+        Swal.fire({ icon: "error", title: "部門代碼已存在", text: code });
+        return;
+      }
+      departments.push({ code, name });
+      const flow = getCurrentFlow();
+      if (flow && flow.流程關卡設定[targetStageIdxForModal]) {
+        flow.流程關卡設定[targetStageIdxForModal].簽核對象部門 = code;
+      }
+      markDirty(true);
+      renderStages();
+      addDeptModalInstance.hide();
+      Swal.fire({ icon: "success", title: "新增成功", text: `已新增部門「${name}」`, timer: 1300, showConfirmButton: false });
+    }
+
+    function openAddLevelModal(stageIdx) {
+      targetStageIdxForModal = stageIdx;
+      document.getElementById("newLevelCode").value = "";
+      document.getElementById("newLevelName").value = "";
+      if (!addLevelModalInstance) addLevelModalInstance = new bootstrap.Modal(document.getElementById("addLevelModal"));
+      addLevelModalInstance.show();
+    }
+
+    function submitNewLevel() {
+      const code = document.getElementById("newLevelCode").value.trim().toUpperCase();
+      const name = document.getElementById("newLevelName").value.trim();
+      if (!code || !name) {
+        Swal.fire({ icon: "warning", title: "請填寫層級代碼與名稱" });
+        return;
+      }
+      if (levels.some(l => l.code === code)) {
+        Swal.fire({ icon: "error", title: "層級代碼已存在", text: code });
+        return;
+      }
+      levels.push({ code, name });
+      const flow = getCurrentFlow();
+      if (flow && flow.流程關卡設定[targetStageIdxForModal]) {
+        flow.流程關卡設定[targetStageIdxForModal].簽核對象層級 = code;
+      }
+      markDirty(true);
+      renderStages();
+      addLevelModalInstance.hide();
+      Swal.fire({ icon: "success", title: "新增成功", text: `已新增層級「${name}」`, timer: 1300, showConfirmButton: false });
+    }
+
+    function syncMasterField(key, value) {
+      const flow = getCurrentFlow();
+      if (!flow) return;
+      flow[key] = value;
+      markDirty(true);
+      if (key === "是否啟用") renderCenterForm();
+      renderFlowList();
+    }
+
+    function addCondition() {
+      const flow = getCurrentFlow();
+      flow.特殊條件設定.push({
+        特殊條件ID: "COND-" + String(Math.floor(100 + Math.random() * 900)),
+        特殊條件: "公司名稱",
+        運算符: "=",
+        內容: "",
+        邏輯運算: "AND"
+      });
+      markDirty(true);
+      renderConditions();
+      renderFlowList();
+    }
+
+    function updateCondition(idx, key, value) {
+      const flow = getCurrentFlow();
+      flow.特殊條件設定[idx][key] = value;
+      markDirty(true);
+      if (key === "運算符") renderConditions();
+    }
+
+    function removeCondition(idx) {
+      const flow = getCurrentFlow();
+      flow.特殊條件設定.splice(idx, 1);
+      markDirty(true);
+      renderConditions();
+      renderFlowList();
+    }
+
+    function addStage() {
+      const flow = getCurrentFlow();
+      const nextOrder = flow.流程關卡設定.length + 1;
+      flow.流程關卡設定.push({
+        流程ID: flow.流程ID,
+        流程關卡順序: nextOrder,
+        關卡名稱: "",
+        簽核來源類型: "DEPT_LEVEL",
+        簽核對象部門: departments[0]?.code || "APPLY_DEPT",
+        簽核對象層級: levels[1]?.code || "LVL_2",
+        指定人員工號: "",
+        表單簽核欄位: "",
+        簽核模式: 0,
+        代理啟用: false,
+        代理對象部門: "",
+        代理對象層級: "",
+        退回機制: "0"
+      });
+      markDirty(true);
+      renderStages();
+      renderFlowList();
+    }
+
+    function updateStage(idx, key, value) {
+      const flow = getCurrentFlow();
+      flow.流程關卡設定[idx][key] = value;
+      markDirty(true);
+      if (key === "簽核來源類型" || key === "代理啟用") renderStages();
+    }
+
+    function moveStage(idx, direction) {
+      const flow = getCurrentFlow();
+      const stages = flow.流程關卡設定;
+      const targetIdx = idx + direction;
+      if (targetIdx < 0 || targetIdx >= stages.length) return;
+      [stages[idx], stages[targetIdx]] = [stages[targetIdx], stages[idx]];
+      stages.forEach((s, i) => s.流程關卡順序 = i + 1);
+      markDirty(true);
+      renderStages();
+    }
+
+    function removeStage(idx) {
+      const flow = getCurrentFlow();
+      flow.流程關卡設定.splice(idx, 1);
+      flow.流程關卡設定.forEach((s, i) => s.流程關卡順序 = i + 1);
+      markDirty(true);
+      renderStages();
+      renderFlowList();
+    }
+
+    function createNewFlow() {
+      const newId = "WF-202612-" + String(flowList.length + 1).padStart(3, "0");
+      const newFlow = {
+        流程ID: newId,
+        是否啟用: true,
+        流程名稱: "新表單簽核流程",
+        套用系統: systems[0].code,
+        套用表單: forms[0].code,
+        啟用日期: "2026-12-08T09:00",
+        終止日期: "2027-12-31T23:59",
+        建立人員: "目前登入者",
+        建立時間: formatNow(),
+        特殊條件設定: [],
+        流程關卡設定: [
+          {
+            流程ID: newId,
+            流程關卡順序: 1,
+            關卡名稱: "直屬主管審核",
+            簽核來源類型: "DEPT_LEVEL",
+            簽核對象部門: "APPLY_DEPT",
+            簽核對象層級: "LVL_2",
+            指定人員工號: "",
+            表單簽核欄位: "",
+            簽核模式: 0,
+            代理啟用: false,
+            代理對象部門: "",
+            代理對象層級: "",
+            退回機制: "0"
+          }
+        ]
+      };
+      flowList.unshift(newFlow);
+      selectFlow(newId);
+      Swal.fire({ icon: "success", title: `已建立新流程：${newId}`, timer: 1300, showConfirmButton: false });
+    }
+
+    function duplicateCurrentFlow() {
+      const src = getCurrentFlow();
+      if (!src) return;
+      const newId = "WF-202612-" + String(flowList.length + 1).padStart(3, "0");
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.流程ID = newId;
+      copy.流程名稱 = src.流程名稱 + " (複製)";
+      copy.建立時間 = formatNow();
+      copy.流程關卡設定.forEach(s => s.流程ID = newId);
+      flowList.unshift(copy);
+      selectFlow(newId);
+      Swal.fire({ icon: "success", title: `已複製為：${newId}`, timer: 1300, showConfirmButton: false });
+    }
+
+    function deleteCurrentFlow() {
+      if (flowList.length <= 1) {
+        Swal.fire({ icon: "info", title: "至少需保留一筆流程設定", confirmButtonText: "確定" });
+        return;
+      }
+      const idx = flowList.findIndex(f => f.流程ID === selectedFlowId);
+      const removedId = flowList[idx].流程ID;
+      flowList.splice(idx, 1);
+      selectFlow(flowList[0].流程ID);
+      Swal.fire({ icon: "success", title: `已刪除：${removedId}`, timer: 1300, showConfirmButton: false });
+    }
+
+    function saveCurrentFlow() {
+      const flow = getCurrentFlow();
+      const errors = [];
+
+      if (!flow.流程名稱.trim()) errors.push("「流程名稱」不可為空白。");
+      if (flow.啟用日期 && flow.終止日期 && new Date(flow.終止日期) < new Date(flow.啟用日期)) {
+        errors.push("「終止日期」不可早於「啟用日期」。");
+      }
+      if (!flow.流程關卡設定 || flow.流程關卡設定.length === 0) {
+        errors.push("至少需要設定 1 個「流程關卡」。");
+      }
+      const hasEmptyCond = flow.特殊條件設定.some(c => !String(c.內容 || "").trim());
+      if (hasEmptyCond) {
+        errors.push("存在未填寫「比對內容」的特殊條件，請補齊或移除。");
+      }
+
+      if (errors.length > 0) {
+        Swal.fire({
+          icon: "warning",
+          title: "設定資料未通過檢核",
+          html: `<ul class="text-start small mb-0">${errors.map(e => `<li>${e}</li>`).join("")}</ul>`,
+          confirmButtonText: "返回修正"
+        });
+        return;
+      }
+
+      markDirty(false);
+      renderFlowList();
+      Swal.fire({ icon: "success", title: "已儲存設定", text: `「${flow.流程名稱}」已更新。`, timer: 1500, showConfirmButton: false });
+    }
+
+    function openAddSystemModal() {
+      document.getElementById("newSysCode").value = "";
+      document.getElementById("newSysName").value = "";
+      document.getElementById("newSysEndpoint").value = "https://api.internal.nic.local/new-sys/health";
+      document.getElementById("simFailCheck").checked = false;
+      if (!addSystemModalInstance) addSystemModalInstance = new bootstrap.Modal(document.getElementById("addSystemModal"));
+      addSystemModalInstance.show();
+    }
+
+    function testBackendConnection(endpoint, forceFail) {
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          if (forceFail) reject(new Error(`連線逾時或端點無回應：${endpoint}`));
+          else resolve({ latencyMs: Math.floor(20 + Math.random() * 80) });
+        }, 650);
+      });
+    }
+
+    async function submitNewSystem() {
+      const code = document.getElementById("newSysCode").value.trim().toUpperCase();
+      const name = document.getElementById("newSysName").value.trim();
+      const endpoint = document.getElementById("newSysEndpoint").value.trim();
+      const forceFail = document.getElementById("simFailCheck").checked;
+
+      if (!code || !name || !endpoint) {
+        Swal.fire({ icon: "warning", title: "請完整填寫系統代碼、名稱與連線端點" });
+        return;
+      }
+      if (systems.some(s => s.code === code)) {
+        Swal.fire({ icon: "error", title: "系統代碼已存在", text: code });
+        return;
+      }
+
+      Swal.fire({ title: "後台連線測試中...", allowOutsideClick: false, didOpen: () => Swal.showLoading() });
+
+      try {
+        const res = await testBackendConnection(endpoint, forceFail);
+        systems.push({ code, name, endpoint });
+        const flow = getCurrentFlow();
+        if (flow) flow.套用系統 = code;
+        markDirty(true);
+        renderSystemAndFormSelects(code, flow?.套用表單);
+        renderFlowList();
+        addSystemModalInstance.hide();
+        Swal.fire({ icon: "success", title: "新增成功", text: `系統「${code}」連線正常（${res.latencyMs}ms）。` });
+      } catch (err) {
+        Swal.fire({ icon: "error", title: "連線失敗，未新增系統", text: err.message });
+      }
+    }
+
+    function openAddFormModal() {
+      const flow = getCurrentFlow();
+      document.getElementById("newFormSystem").innerHTML = systems.map(s =>
+        `<option value="${s.code}" ${flow?.套用系統 === s.code ? "selected" : ""}>${s.code} (${s.name})</option>`
+      ).join("");
+      document.getElementById("newFormCode").value = "";
+      document.getElementById("newFormName").value = "";
+      if (!addFormModalInstance) addFormModalInstance = new bootstrap.Modal(document.getElementById("addFormModal"));
+      addFormModalInstance.show();
+    }
+
+    function submitNewForm() {
+      const sysCode = document.getElementById("newFormSystem").value;
+      const code = document.getElementById("newFormCode").value.trim();
+      const name = document.getElementById("newFormName").value.trim();
+      if (!code || !name) {
+        Swal.fire({ icon: "warning", title: "請填寫表單代碼與名稱" });
+        return;
+      }
+      if (forms.some(f => f.code === code)) {
+        Swal.fire({ icon: "error", title: "表單代碼已存在" });
+        return;
+      }
+      forms.push({ code, name, systemCode: sysCode });
+      const flow = getCurrentFlow();
+      if (flow) {
+        flow.套用系統 = sysCode;
+        flow.套用表單 = code;
+      }
+      markDirty(true);
+      renderSystemAndFormSelects(sysCode, code);
+      renderFlowList();
+      addFormModalInstance.hide();
+      Swal.fire({ icon: "success", title: "新增成功", text: `已新增套用表單「${name}」。`, timer: 1400, showConfirmButton: false });
+    }
+
+    function openSimulationModal() {
+      const flow = getCurrentFlow();
+      document.getElementById("simSys").innerHTML = systems.map(s =>
+        `<option value="${s.code}" ${flow?.套用系統 === s.code ? "selected" : ""}>${s.code}</option>`
+      ).join("");
+      document.getElementById("simForm").innerHTML = forms.map(f =>
+        `<option value="${f.code}" ${flow?.套用表單 === f.code ? "selected" : ""}>${f.name}</option>`
+      ).join("");
+      document.getElementById("simResultBox").innerHTML = "請輸入單據模擬條件後點擊「執行試算比對」。";
+      new bootstrap.Modal(document.getElementById("simModal")).show();
+    }
+
+    function evaluateSingleCondition(cond, mockData) {
+      const actual = mockData[cond.特殊條件];
+      const expectedRaw = String(cond.內容 ?? "").trim();
+      if (actual === undefined) return false;
+
+      if (cond.運算符 === "IN") {
+        const list = expectedRaw.split(",").map(x => x.trim());
+        return list.includes(String(actual));
+      }
+      if (cond.運算符 === "LIKE") {
+        return String(actual).includes(expectedRaw);
+      }
+
+      const numActual = Number(actual);
+      const numExpected = Number(expectedRaw);
+      const bothNum = !isNaN(numActual) && !isNaN(numExpected) && expectedRaw !== "";
+
+      switch (cond.運算符) {
+        case "=": return String(actual) === expectedRaw;
+        case "!=": return String(actual) !== expectedRaw;
+        case ">": return bothNum ? numActual > numExpected : String(actual) > expectedRaw;
+        case ">=": return bothNum ? numActual >= numExpected : String(actual) >= expectedRaw;
+        case "<": return bothNum ? numActual < numExpected : String(actual) < expectedRaw;
+        case "<=": return bothNum ? numActual <= numExpected : String(actual) <= expectedRaw;
+        default: return false;
+      }
+    }
+
+    function evaluateConditionsChain(conds, mockData) {
+      if (!conds || conds.length === 0) return true;
+      let result = evaluateSingleCondition(conds[0], mockData);
+      for (let i = 1; i < conds.length; i++) {
+        const logic = conds[i - 1].邏輯運算 || "AND";
+        const nextVal = evaluateSingleCondition(conds[i], mockData);
+        result = logic === "OR" ? (result || nextVal) : (result && nextVal);
+      }
+      return result;
+    }
+
+    function runFlowSimulation() {
+      const mockData = {
+        公司名稱: document.getElementById("simCompany").value.trim(),
+        利潤中心: document.getElementById("simProfitCenter").value.trim(),
+        單據總金額: Number(document.getElementById("simAmount").value)
+      };
+      const sysVal = document.getElementById("simSys").value;
+      const formVal = document.getElementById("simForm").value;
+
+      const matched = flowList.filter(f =>
+        getFlowStatus(f).code === "ACTIVE" &&
+        f.套用系統 === sysVal &&
+        f.套用表單 === formVal &&
+        evaluateConditionsChain(f.特殊條件設定, mockData)
+      );
+
+      const box = document.getElementById("simResultBox");
+      if (matched.length === 0) {
+        box.innerHTML = `<div class="text-danger fw-bold"><i class="bi bi-x-circle me-1"></i>查無符合的啟用中流程。</div>`;
+        return;
+      }
+
+      box.innerHTML = matched.map(f => `
+        <div class="bg-white border rounded p-2 mb-2">
+          <div class="fw-bold text-success mb-1"><i class="bi bi-check-circle-fill me-1"></i>命中流程：${f.流程名稱} (${f.流程ID})</div>
+          <div class="text-muted">簽核路徑：${f.流程關卡設定.map(s => `[第${s.流程關卡順序}關 ${s.關卡名稱 || s.簽核對象層級}]`).join(" ➔ ")}</div>
+        </div>
+      `).join("");
+    }
+
+    function openJsonModal() {
+      const flow = getCurrentFlow();
+      const payload = {
+        流程設定主檔: flow,
+        特殊條件設定: flow.特殊條件設定,
+        流程關卡設定: flow.流程關卡設定
+      };
+      document.getElementById("jsonOutput").textContent = JSON.stringify(payload, null, 2);
+      new bootstrap.Modal(document.getElementById("jsonModal")).show();
+    }
+
+    function copyJson() {
+      navigator.clipboard.writeText(document.getElementById("jsonOutput").textContent);
+      Swal.fire({ icon: "success", title: "已複製 JSON", timer: 1100, showConfirmButton: false });
+    }
+
+    function formatNow() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, "0");
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    selectFlow(selectedFlowId);
+  </script>
+</body>
+</html>

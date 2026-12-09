@@ -377,6 +377,7 @@
       </div>
 
       <div class="toolbar-actions">
+        <button class="btn" id="btnGotoWd">轉檔 Word</button>
         <button class="btn" id="btnCopyMd">複製 MD</button>
         <button class="btn" id="btnExportMd">匯出 .md</button>
         <button class="btn" id="btnImportJson">匯入 JSON</button>
@@ -781,6 +782,10 @@
     };
 
     document.getElementById("searchInput").oninput = (e) => renderHistory(e.target.value);
+
+    document.getElementById("btnGotoWd").onclick = () => {
+      window.open(`mktodocx.html`, "_blank");
+    };
 
     document.getElementById("btnCopyMd").onclick = () => {
       const md = generateMarkdown(getCurrentReport());
