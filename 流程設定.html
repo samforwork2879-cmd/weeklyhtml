@@ -413,7 +413,33 @@
     </div>
   </div>
 
-  <!-- Modal 3：動態新增「簽核對象部門」 -->
+  <!-- Modal 3：動態新增「特殊條件欄位」 -->
+  <div class="modal fade" id="addCondFieldModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-content">
+        <div class="modal-header py-2">
+          <h6 class="modal-title fw-bold"><i class="bi bi-funnel-fill me-1 text-warning"></i>新增特殊條件欄位</h6>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <div class="mb-2">
+            <label class="form-label small fw-semibold mb-1">欄位代碼 / 名稱 <span class="text-danger">*</span></label>
+            <input type="text" id="newCondFieldCode" class="form-control form-control-sm" placeholder="例如：出貨倉別" />
+          </div>
+          <div class="mb-1">
+            <label class="form-label small fw-semibold mb-1">顯示標籤（選填）</label>
+            <input type="text" id="newCondFieldLabel" class="form-control form-control-sm" placeholder="例如：出貨倉別 (ShipWarehouse)" />
+          </div>
+        </div>
+        <div class="modal-footer py-2">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+          <button type="button" class="btn btn-primary btn-sm" onclick="submitNewCondField()">新增</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 4：動態新增「簽核對象部門」 -->
   <div class="modal fade" id="addDeptModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm">
       <div class="modal-content">
@@ -439,7 +465,7 @@
     </div>
   </div>
 
-  <!-- Modal 4：動態新增「簽核對象層級」 -->
+  <!-- Modal 5：動態新增「簽核對象層級」 -->
   <div class="modal fade" id="addLevelModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-sm">
       <div class="modal-content">
@@ -465,7 +491,7 @@
     </div>
   </div>
 
-  <!-- Modal 5：流程模擬試算 -->
+  <!-- Modal 6：流程模擬試算 -->
   <div class="modal fade" id="simModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg">
       <div class="modal-content">
@@ -507,7 +533,7 @@
     </div>
   </div>
 
-  <!-- Modal 6：JSON 結構預覽 -->
+  <!-- Modal 7：JSON 結構預覽 -->
   <div class="modal fade" id="jsonModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
@@ -544,7 +570,6 @@
       { code: "PO_採購申請單", name: "PO_採購申請單", systemCode: "ERP_PUR" }
     ];
 
-    // 部門與層級改為可動態新增
     let departments = [
       { code: "APPLY_DEPT", name: "申請人所屬部門 (動態)" },
       { code: "L309_WH", name: "L309 倉儲物流課" },
@@ -561,6 +586,14 @@
       { code: "LVL_5", name: "處長 / 協理" }
     ];
 
+    // 特殊條件欄位改為可動態新增
+    let conditionFields = [
+      { code: "公司名稱", name: "公司名稱 (Company)" },
+      { code: "利潤中心", name: "利潤中心 (ProfitCenter)" },
+      { code: "單據總金額", name: "單據總金額 (TotalAmount)" },
+      { code: "目標狀況別", name: "目標狀況別 (TargetStatus)" }
+    ];
+
     const DICT = {
       sourceTypes: [
         { code: "DEPT_LEVEL", name: "部門 + 層級" },
@@ -571,12 +604,6 @@
         { code: "APPLY_EMP_MGR", name: "申請人直屬主管" },
         { code: "WH_SUPERVISOR", name: "單據指定倉管主管" },
         { code: "COST_CENTER_OWNER", name: "成本中心負責人" }
-      ],
-      conditionFields: [
-        { code: "公司名稱", name: "公司名稱 (Company)" },
-        { code: "利潤中心", name: "利潤中心 (ProfitCenter)" },
-        { code: "單據總金額", name: "單據總金額 (TotalAmount)" },
-        { code: "目標狀況別", name: "目標狀況別 (TargetStatus)" }
       ],
       operators: ["=", "!=", ">", ">=", "<", "<=", "IN", "LIKE"],
       signModes: [
@@ -677,9 +704,10 @@
     let isDirty = false;
     let addSystemModalInstance = null;
     let addFormModalInstance = null;
+    let addCondFieldModalInstance = null;
     let addDeptModalInstance = null;
     let addLevelModalInstance = null;
-    let targetStageIdxForModal = 0;
+    let targetIdxForModal = 0;
 
     function markDirty(dirty = true) {
       isDirty = dirty;
@@ -821,7 +849,7 @@
       }
 
       container.innerHTML = flow.特殊條件設定.map((cond, idx) => {
-        const fieldOptions = DICT.conditionFields.map(f =>
+        const fieldOptions = conditionFields.map(f =>
           `<option value="${f.code}" ${cond.特殊條件 === f.code ? "selected" : ""}>${f.name}</option>`
         ).join("");
         const opOptions = DICT.operators.map(op =>
@@ -842,9 +870,12 @@
             </div>
             <div class="row g-1 align-items-center">
               <div class="col-5">
-                <select class="form-select form-select-sm" onchange="updateCondition(${idx}, '特殊條件', this.value)">
-                  ${fieldOptions}
-                </select>
+                <div class="input-group input-group-sm">
+                  <select class="form-select form-select-sm" onchange="updateCondition(${idx}, '特殊條件', this.value)">
+                    ${fieldOptions}
+                  </select>
+                  <button type="button" class="btn btn-outline-secondary" onclick="openAddCondFieldModal(${idx})" title="新增特殊條件欄位"><i class="bi bi-plus"></i></button>
+                </div>
               </div>
               <div class="col-3">
                 <select class="form-select form-select-sm font-monospace text-center fw-bold" onchange="updateCondition(${idx}, '運算符', this.value)">
@@ -867,6 +898,34 @@
           ` : ""}
         `;
       }).join("");
+    }
+
+    function openAddCondFieldModal(condIdx) {
+      targetIdxForModal = condIdx;
+      document.getElementById("newCondFieldCode").value = "";
+      document.getElementById("newCondFieldLabel").value = "";
+      if (!addCondFieldModalInstance) addCondFieldModalInstance = new bootstrap.Modal(document.getElementById("addCondFieldModal"));
+      addCondFieldModalInstance.show();
+    }
+
+    function submitNewCondField() {
+      const code = document.getElementById("newCondFieldCode").value.trim();
+      const label = document.getElementById("newCondFieldLabel").value.trim() || code;
+      if (!code) {
+        Swal.fire({ icon: "warning", title: "請填寫條件欄位代碼/名稱" });
+        return;
+      }
+      if (!conditionFields.some(f => f.code === code)) {
+        conditionFields.push({ code, name: label });
+      }
+      const flow = getCurrentFlow();
+      if (flow && flow.特殊條件設定[targetIdxForModal]) {
+        flow.特殊條件設定[targetIdxForModal].特殊條件 = code;
+      }
+      markDirty(true);
+      renderConditions();
+      addCondFieldModalInstance.hide();
+      Swal.fire({ icon: "success", title: "已新增條件欄位", text: label, timer: 1200, showConfirmButton: false });
     }
 
     function renderStages() {
@@ -978,7 +1037,6 @@
 
               ${approverInputHtml}
 
-              <!-- 代理對象區塊（含啟用開關） -->
               <div class="proxy-box ${proxyEnabled ? "" : "disabled"}">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                   <span class="small fw-semibold text-secondary"><i class="bi bi-person-check me-1"></i>代理對象設定</span>
@@ -1016,7 +1074,7 @@
     }
 
     function openAddDeptModal(stageIdx) {
-      targetStageIdxForModal = stageIdx;
+      targetIdxForModal = stageIdx;
       document.getElementById("newDeptCode").value = "";
       document.getElementById("newDeptName").value = "";
       if (!addDeptModalInstance) addDeptModalInstance = new bootstrap.Modal(document.getElementById("addDeptModal"));
@@ -1036,8 +1094,8 @@
       }
       departments.push({ code, name });
       const flow = getCurrentFlow();
-      if (flow && flow.流程關卡設定[targetStageIdxForModal]) {
-        flow.流程關卡設定[targetStageIdxForModal].簽核對象部門 = code;
+      if (flow && flow.流程關卡設定[targetIdxForModal]) {
+        flow.流程關卡設定[targetIdxForModal].簽核對象部門 = code;
       }
       markDirty(true);
       renderStages();
@@ -1046,7 +1104,7 @@
     }
 
     function openAddLevelModal(stageIdx) {
-      targetStageIdxForModal = stageIdx;
+      targetIdxForModal = stageIdx;
       document.getElementById("newLevelCode").value = "";
       document.getElementById("newLevelName").value = "";
       if (!addLevelModalInstance) addLevelModalInstance = new bootstrap.Modal(document.getElementById("addLevelModal"));
@@ -1066,8 +1124,8 @@
       }
       levels.push({ code, name });
       const flow = getCurrentFlow();
-      if (flow && flow.流程關卡設定[targetStageIdxForModal]) {
-        flow.流程關卡設定[targetStageIdxForModal].簽核對象層級 = code;
+      if (flow && flow.流程關卡設定[targetIdxForModal]) {
+        flow.流程關卡設定[targetIdxForModal].簽核對象層級 = code;
       }
       markDirty(true);
       renderStages();
@@ -1088,7 +1146,7 @@
       const flow = getCurrentFlow();
       flow.特殊條件設定.push({
         特殊條件ID: "COND-" + String(Math.floor(100 + Math.random() * 900)),
-        特殊條件: "公司名稱",
+        特殊條件: conditionFields[0]?.code || "公司名稱",
         運算符: "=",
         內容: "",
         邏輯運算: "AND"
