@@ -37,18 +37,30 @@
       box-shadow: 0 0 32px rgba(34, 211, 238, 0.22), inset 0 0 20px rgba(34, 211, 238, 0.06);
     }
 
-    /* 由上而下跑馬燈動畫（內容複製兩份，位移 -50% 達成無縫循環） */
-    @keyframes marqueeDown {
-      0% { transform: translateY(0%); }
-      100% { transform: translateY(-50%); }
+    /* 全獎項跑馬燈容器：預設隱藏捲軸維持投影視覺，暫停或懸停時開放自由上下滾動 */
+    .marquee-viewport {
+      overflow-y: hidden;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
     }
-    .marquee-track {
-      animation: marqueeDown var(--marquee-duration, 36s) linear infinite;
-      will-change: transform;
+    .marquee-viewport::-webkit-scrollbar {
+      display: none;
     }
-    .marquee-viewport:hover .marquee-track,
-    .marquee-track.paused {
-      animation-play-state: paused;
+    .marquee-viewport.manual-scroll {
+      overflow-y: auto !important;
+      scrollbar-width: thin;
+      -ms-overflow-style: auto;
+    }
+    .marquee-viewport.manual-scroll::-webkit-scrollbar {
+      display: block;
+      width: 6px;
+    }
+    .marquee-viewport.manual-scroll::-webkit-scrollbar-track {
+      background: #06080d;
+    }
+    .marquee-viewport.manual-scroll::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 3px;
     }
 
     /* 字體對調：獎品內容為主大字，獎項名稱為副標 */
@@ -215,7 +227,7 @@
           全獎項得獎總覽
         </h1>
         <p class="text-sm lg:text-base text-slate-400 mt-1">
-          由上而下平滑跑馬燈滾動（滑鼠移入可暫停，點擊左側任一獎項可切回單項檢視）
+          由上而下平滑跑馬燈滾動（滑鼠移入或暫停後可自由上下滾動，點擊左側任一獎項可切回單項檢視）
         </p>
       </div>
 
@@ -247,9 +259,9 @@
           <div id="stageWinnerCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
         </div>
 
-        <!-- 全部獎項得獎總覽區（由上而下跑馬燈） -->
-        <div id="allPrizesSummaryArea" class="hidden marquee-viewport w-full max-w-5xl h-[58vh] overflow-hidden relative rounded-xl border border-cyan-500/20 bg-[#070a11]/60 p-4">
-          <div id="marqueeTrack" class="marquee-track flex flex-col gap-5"></div>
+        <!-- 全部獎項得獎總覽區（由上而下跑馬燈，暫停或懸停可手動上下滾動） -->
+        <div id="allPrizesSummaryArea" class="hidden marquee-viewport w-full max-w-5xl h-[58vh] shrink-0 relative rounded-xl border border-cyan-500/20 bg-[#070a11]/60 p-4">
+          <div id="marqueeList" class="flex flex-col gap-5 w-full"></div>
         </div>
 
       </div>
@@ -302,6 +314,11 @@
       marqueePaused: false,
       isDrawing: false
     };
+
+    let marqueeTimerId = null;
+    let marqueeHoverPaused = false;
+    let marqueeStepPx = 1;
+    let marqueeExactTop = 0;
 
     function loadState() {
       try {
@@ -367,29 +384,108 @@
     function toggleAllSummaryView() {
       if (state.isDrawing) return;
       state.showAllSummary = !state.showAllSummary;
+      if (!state.showAllSummary) {
+        stopMarqueeLoop();
+      } else {
+        state.marqueePaused = false;
+        marqueeHoverPaused = false;
+      }
       renderStage();
     }
 
     function toggleSummaryMarqueePause() {
-      state.marqueePaused = !state.marqueePaused;
-      applyMarqueePauseState();
+      const area = document.getElementById('allPrizesSummaryArea');
+      const shouldResume = state.marqueePaused || marqueeHoverPaused;
+
+      if (shouldResume) {
+        state.marqueePaused = false;
+        marqueeHoverPaused = false;
+        marqueeExactTop = area ? area.scrollTop : 0;
+        if (area) area.classList.remove('manual-scroll');
+        applyMarqueePauseState();
+        startMarqueeLoop();
+      } else {
+        state.marqueePaused = true;
+        if (area) area.classList.add('manual-scroll');
+        applyMarqueePauseState();
+      }
+    }
+
+    function isMarqueeManualScrollAllowed() {
+      return state.marqueePaused || marqueeHoverPaused;
     }
 
     function applyMarqueePauseState() {
-      const track = document.getElementById('marqueeTrack');
+      const area = document.getElementById('allPrizesSummaryArea');
       const icon = document.getElementById('marqueePauseIcon');
       const text = document.getElementById('marqueePauseText');
-      if (!track || !icon || !text) return;
+      if (!area || !icon || !text) return;
 
-      if (state.marqueePaused) {
-        track.classList.add('paused');
+      if (isMarqueeManualScrollAllowed()) {
+        area.classList.add('manual-scroll');
+      } else {
+        area.classList.remove('manual-scroll');
+      }
+
+      if (state.marqueePaused || marqueeHoverPaused) {
         icon.textContent = '▶';
         text.textContent = '繼續滾動';
       } else {
-        track.classList.remove('paused');
         icon.textContent = '❚❚';
         text.textContent = '暫停跑馬燈';
       }
+    }
+
+    function startMarqueeLoop() {
+      stopMarqueeLoop();
+      const area = document.getElementById('allPrizesSummaryArea');
+      if (area) {
+        marqueeExactTop = area.scrollTop;
+      }
+
+      // 每 30ms 平滑推進，避免部分瀏覽器 flex 容器內 rAF 節流或小數 scrollTop 被捨入為 0
+      marqueeTimerId = window.setInterval(() => {
+        const el = document.getElementById('allPrizesSummaryArea');
+        if (!el || el.classList.contains('hidden')) return;
+        if (!state.showAllSummary || state.marqueePaused || marqueeHoverPaused) return;
+
+        const halfHeight = el.scrollHeight / 2;
+        if (halfHeight > 10) {
+          marqueeExactTop += marqueeStepPx;
+          if (marqueeExactTop >= halfHeight) {
+            marqueeExactTop = 0;
+          }
+          el.scrollTop = Math.floor(marqueeExactTop);
+        }
+      }, 30);
+    }
+
+    function stopMarqueeLoop() {
+      if (marqueeTimerId !== null) {
+        window.clearInterval(marqueeTimerId);
+        marqueeTimerId = null;
+      }
+    }
+
+    function initMarqueeHoverEvents() {
+      const area = document.getElementById('allPrizesSummaryArea');
+      if (!area || area.dataset.hoverBound === '1') return;
+      area.dataset.hoverBound = '1';
+
+      area.addEventListener('mouseenter', () => {
+        marqueeHoverPaused = true;
+        applyMarqueePauseState();
+      });
+
+      area.addEventListener('mouseleave', () => {
+        marqueeHoverPaused = false;
+        marqueeExactTop = area.scrollTop;
+        if (!state.marqueePaused) {
+          area.classList.remove('manual-scroll');
+          startMarqueeLoop();
+        }
+        applyMarqueePauseState();
+      });
     }
 
     window.addEventListener('storage', (e) => {
@@ -471,6 +567,7 @@
       if (state.isDrawing) return;
       state.currentPrizeId = id;
       state.showAllSummary = false;
+      stopMarqueeLoop();
       saveState();
       renderStage();
     }
@@ -620,6 +717,7 @@
         return;
       }
 
+      stopMarqueeLoop();
       singleHeader.classList.remove('hidden');
       summaryHeader.classList.add('hidden');
       summaryArea.classList.add('hidden');
@@ -687,8 +785,9 @@
     }
 
     function renderAllPrizesSummary(summaryArea) {
-      const track = document.getElementById('marqueeTrack');
-      track.innerHTML = '';
+      initMarqueeHoverEvents();
+      const list = document.getElementById('marqueeList');
+      list.innerHTML = '';
 
       const batchOne = document.createElement('div');
       batchOne.className = 'flex flex-col gap-5 w-full';
@@ -703,14 +802,19 @@
         batchTwo.appendChild(createSummaryPrizeCard(pr, pIdx));
       });
 
-      track.appendChild(batchOne);
-      track.appendChild(batchTwo);
+      list.appendChild(batchOne);
+      list.appendChild(batchTwo);
 
-      // 依總筆數動態調整由上而下平滑滾動秒數，避免太快或太慢
-      const seconds = Math.max(24, Math.min(90, totalWinnerRows * 3.2));
-      track.style.setProperty('--marquee-duration', `${seconds}s`);
-      applyMarqueePauseState();
+      marqueeStepPx = totalWinnerRows > 25 ? 1.5 : 1;
+      marqueeExactTop = 0;
       summaryArea.scrollTop = 0;
+      state.marqueePaused = false;
+      marqueeHoverPaused = false;
+      applyMarqueePauseState();
+
+      window.requestAnimationFrame(() => {
+        startMarqueeLoop();
+      });
     }
 
     function shuffleArray(arr) {
@@ -750,6 +854,7 @@
 
       state.isDrawing = true;
       state.showAllSummary = false;
+      stopMarqueeLoop();
       const btn = document.getElementById('btnStartDraw');
       btn.disabled = true;
       btn.textContent = '抽獎運算中...';
