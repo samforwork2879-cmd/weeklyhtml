@@ -61,12 +61,20 @@
       <div>
         <div class="flex items-center gap-2">
           <span class="font-tech text-xs tracking-widest text-fuchsia-300 uppercase">SYS.LOTTERY // ADMIN</span>
+          <span id="drawCompletionStatus" class="font-tech text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400">
+            DRAW IN PROGRESS
+          </span>
         </div>
         <p class="font-tech text-xs text-slate-400 mt-0.5" id="adminStats">POOL: 0 | WON: 0 | TOTAL: 0</p>
       </div>
     </div>
 
-    <div class="flex items-center gap-2.5">
+    <div class="flex flex-wrap items-center gap-2.5">
+      <button onclick="downloadWinnersCSV()" id="btnExportWinners" disabled
+        title="需先抽完所有獎項名額才可下載中獎名單"
+        class="font-tech text-xs px-3.5 py-2 rounded border transition flex items-center gap-1.5 cursor-not-allowed bg-slate-900 border-slate-800 text-slate-500">
+        <span>⬇ 下載中獎名單</span>
+      </button>
       <button onclick="changeAdminPassword()"
         class="font-tech text-xs px-3.5 py-2 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400/50 text-slate-200 transition cursor-pointer">
         變更密碼
@@ -83,31 +91,38 @@
   </header>
 
   <!-- 後台主內容 -->
-  <main id="adminContent" class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <!-- 左側：7 個獎項設定 -->
-      <section class="lg:col-span-6 cyber-panel rounded-xl p-6">
-        <div class="flex items-center justify-between mb-4">
+      <!-- 左側：動態獎項設定（支援新增/刪除） -->
+      <section class="lg:col-span-6 cyber-panel rounded-xl p-6 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
           <div>
-            <h2 class="text-lg font-bold text-white">獎項設定 [固定 7 項]</h2>
-            <p class="text-xs text-slate-400 mt-0.5">編輯獎項名稱、獎品內容與名額，即時同步至投影頁</p>
+            <h2 class="text-lg font-bold text-white" id="prizeSectionTitle">獎項設定 [共 7 項]</h2>
+            <p class="text-xs text-slate-400 mt-0.5">可動態新增或減少獎項，並調整名稱、獎品與名額</p>
           </div>
-          <button onclick="resetWinners()"
-            class="font-tech text-xs px-3 py-1.5 rounded border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition cursor-pointer">
-            重置中獎紀錄
-          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="addPrize()"
+              class="font-tech text-xs px-3 py-1.5 rounded border border-cyan-400/40 bg-cyan-400/10 hover:bg-cyan-400/20 text-cyan-300 transition cursor-pointer">
+              + 新增獎項
+            </button>
+            <button onclick="resetWinners()"
+              class="font-tech text-xs px-3 py-1.5 rounded border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition cursor-pointer">
+              重置中獎
+            </button>
+          </div>
         </div>
 
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto flex-1">
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="border-b border-slate-800 font-tech text-[11px] text-slate-400 uppercase">
-                <th class="py-2.5 px-2 w-10">#</th>
-                <th class="py-2.5 px-2">獎項名稱</th>
-                <th class="py-2.5 px-2">獎品內容</th>
-                <th class="py-2.5 px-2 w-20 text-center">名額</th>
-                <th class="py-2.5 px-2 w-16 text-center">已抽</th>
+                <th class="py-2.5 px-1.5 w-8">#</th>
+                <th class="py-2.5 px-1.5">獎項名稱</th>
+                <th class="py-2.5 px-1.5">獎品內容</th>
+                <th class="py-2.5 px-1.5 w-16 text-center">名額</th>
+                <th class="py-2.5 px-1.5 w-14 text-center">已抽</th>
+                <th class="py-2.5 px-1.5 w-12 text-right">移除</th>
               </tr>
             </thead>
             <tbody id="prizeTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
@@ -117,7 +132,7 @@
 
       <!-- 右側：手動新增 + 試算表匯入 -->
       <section class="lg:col-span-6 space-y-6">
-        <!-- 手動新增（含重複驗證） -->
+        <!-- 手動新增 -->
         <div class="cyber-panel rounded-xl p-6">
           <h2 class="text-lg font-bold text-white mb-1">手動新增參加者</h2>
           <p class="text-xs text-slate-400 mb-4">提交前會再次驗證姓名、電子信箱與電話是否已存在於名單</p>
@@ -220,7 +235,7 @@
   </main>
 
   <script>
-    const STORAGE_KEY = 'lottery_system_v1';
+    const STORAGE_KEY = 'lottery_system_v2';
     const DEFAULT_PRIZES = [
       { id: 1, name: '頭獎', item: 'Apple MacBook Air M3', count: 1 },
       { id: 2, name: '二獎', item: 'iPhone 16 Pro 256GB', count: 1 },
@@ -245,11 +260,11 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           state.adminPassword = parsed.adminPassword || '1234';
-          state.prizes = Array.isArray(parsed.prizes) && parsed.prizes.length === 7
+          state.prizes = Array.isArray(parsed.prizes) && parsed.prizes.length > 0
             ? parsed.prizes
             : JSON.parse(JSON.stringify(DEFAULT_PRIZES));
           state.participants = Array.isArray(parsed.participants) ? parsed.participants : [];
-          state.currentPrizeId = parsed.currentPrizeId || 1;
+          state.currentPrizeId = parsed.currentPrizeId || state.prizes[0].id;
           state.drawMode = parsed.drawMode || 'single';
         }
       } catch (e) {
@@ -258,6 +273,9 @@
     }
 
     function saveState() {
+      if (!state.prizes.some(p => p.id === state.currentPrizeId) && state.prizes.length > 0) {
+        state.currentPrizeId = state.prizes[0].id;
+      }
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         adminPassword: state.adminPassword,
         prizes: state.prizes,
@@ -268,12 +286,18 @@
       updateStats();
     }
 
-    // 密碼驗證
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY) {
+        loadState();
+        renderAll();
+      }
+    });
+
     function verifyPassword(e) {
       e.preventDefault();
       const input = document.getElementById('authInput').value;
       if (input === state.adminPassword) {
-        sessionStorage.setItem('admin_unlocked', '1');
+        sessionStorage.setItem('admin_unlocked_v2', '1');
         document.getElementById('authGate').classList.add('hidden');
         document.getElementById('authError').classList.add('hidden');
         renderAll();
@@ -283,7 +307,7 @@
     }
 
     function lockAdmin() {
-      sessionStorage.removeItem('admin_unlocked');
+      sessionStorage.removeItem('admin_unlocked_v2');
       document.getElementById('authInput').value = '';
       document.getElementById('authGate').classList.remove('hidden');
     }
@@ -300,12 +324,43 @@
       alert('後台密碼已更新。');
     }
 
+    function getTotalRemainingSlots() {
+      return state.prizes.reduce((sum, prize) => {
+        const won = state.participants.filter(p => p.wonPrizeId === prize.id).length;
+        return sum + Math.max(0, (parseInt(prize.count, 10) || 1) - won);
+      }, 0);
+    }
+
+    function isAllDrawnComplete() {
+      return state.prizes.length > 0 && getTotalRemainingSlots() === 0;
+    }
+
     function updateStats() {
       const pool = state.participants.filter(p => p.wonPrizeId === null && !p.forfeited).length;
       const won = state.participants.filter(p => p.wonPrizeId !== null).length;
       document.getElementById('adminStats').textContent =
         `POOL: ${pool} | WON: ${won} | TOTAL: ${state.participants.length}`;
       document.getElementById('totalBadge').textContent = `${state.participants.length} 人`;
+      document.getElementById('prizeSectionTitle').textContent = `獎項設定 [共 ${state.prizes.length} 項]`;
+
+      const complete = isAllDrawnComplete();
+      const statusEl = document.getElementById('drawCompletionStatus');
+      const exportBtn = document.getElementById('btnExportWinners');
+
+      if (complete) {
+        statusEl.textContent = 'ALL DRAWN // READY TO EXPORT';
+        statusEl.className = 'font-tech text-[11px] px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        exportBtn.disabled = false;
+        exportBtn.title = '所有獎項已抽完，點擊下載中獎名單 CSV';
+        exportBtn.className = 'font-tech text-xs px-3.5 py-2 rounded border transition flex items-center gap-1.5 cursor-pointer bg-emerald-400 hover:bg-emerald-300 border-emerald-300 text-slate-950 font-bold shadow-[0_0_16px_rgba(52,211,153,0.3)]';
+      } else {
+        const rem = getTotalRemainingSlots();
+        statusEl.textContent = `REMAINING: ${rem} SLOT(S)`;
+        statusEl.className = 'font-tech text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-400';
+        exportBtn.disabled = true;
+        exportBtn.title = '需先抽完所有獎項名額才可下載中獎名單';
+        exportBtn.className = 'font-tech text-xs px-3.5 py-2 rounded border transition flex items-center gap-1.5 cursor-not-allowed bg-slate-900 border-slate-800 text-slate-500';
+      }
     }
 
     function renderAll() {
@@ -317,27 +372,72 @@
     function renderPrizes() {
       const tbody = document.getElementById('prizeTableBody');
       tbody.innerHTML = '';
+      const canDelete = state.prizes.length > 1;
+
       state.prizes.forEach((pr, idx) => {
         const won = state.participants.filter(p => p.wonPrizeId === pr.id).length;
+        const targetCount = parseInt(pr.count, 10) || 1;
         const tr = document.createElement('tr');
         tr.innerHTML = `
-          <td class="py-2 px-2 font-tech text-xs text-slate-500">${idx + 1}</td>
-          <td class="py-2 px-2">
+          <td class="py-2 px-1.5 font-tech text-xs text-slate-500">${idx + 1}</td>
+          <td class="py-2 px-1.5">
             <input type="text" value="${escapeAttr(pr.name)}" onchange="editPrize(${pr.id}, 'name', this.value)"
               class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400" />
           </td>
-          <td class="py-2 px-2">
+          <td class="py-2 px-1.5">
             <input type="text" value="${escapeAttr(pr.item)}" onchange="editPrize(${pr.id}, 'item', this.value)"
               class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400" />
           </td>
-          <td class="py-2 px-2">
-            <input type="number" min="1" max="500" value="${pr.count}" onchange="editPrize(${pr.id}, 'count', parseInt(this.value, 10) || 1)"
-              class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-center font-tech text-cyan-300 font-bold text-xs focus:outline-none focus:border-cyan-400" />
+          <td class="py-2 px-1.5">
+            <input type="number" min="1" max="500" value="${targetCount}" onchange="editPrize(${pr.id}, 'count', parseInt(this.value, 10) || 1)"
+              class="w-full px-1.5 py-1.5 rounded bg-[#05070c] border border-slate-700 text-center font-tech text-cyan-300 font-bold text-xs focus:outline-none focus:border-cyan-400" />
           </td>
-          <td class="py-2 px-2 text-center font-tech text-xs ${won >= pr.count ? 'text-emerald-400' : 'text-slate-400'}">${won}/${pr.count}</td>
+          <td class="py-2 px-1.5 text-center font-tech text-xs ${won >= targetCount ? 'text-emerald-400' : 'text-slate-400'}">${won}/${targetCount}</td>
+          <td class="py-2 px-1.5 text-right">
+            <button onclick="deletePrize(${pr.id})" ${!canDelete ? 'disabled' : ''} title="${canDelete ? '刪除此獎項' : '至少需保留 1 個獎項'}"
+              class="text-xs px-2 py-1 rounded transition ${canDelete ? 'text-rose-400 hover:text-rose-200 hover:bg-rose-500/15 cursor-pointer' : 'text-slate-700 cursor-not-allowed'}">
+              ✕
+            </button>
+          </td>
         `;
         tbody.appendChild(tr);
       });
+    }
+
+    function addPrize() {
+      const nextNum = state.prizes.length + 1;
+      const newId = Date.now() + Math.floor(Math.random() * 1000);
+      state.prizes.push({
+        id: newId,
+        name: `新獎項 ${nextNum}`,
+        item: '自訂獎品內容',
+        count: 1
+      });
+      saveState();
+      renderAll();
+    }
+
+    function deletePrize(prizeId) {
+      if (state.prizes.length <= 1) {
+        alert('至少需保留 1 個獎項。');
+        return;
+      }
+      const pr = state.prizes.find(p => p.id === prizeId);
+      const hasWinners = state.participants.some(p => p.wonPrizeId === prizeId);
+      const msg = hasWinners
+        ? `「${pr?.name || ''}」已有中獎紀錄，刪除後這些人員的中獎狀態將恢復為可抽獎。確定刪除？`
+        : `確定刪除獎項「${pr?.name || ''}」？`;
+      if (!confirm(msg)) return;
+
+      state.participants.forEach(p => {
+        if (p.wonPrizeId === prizeId) p.wonPrizeId = null;
+      });
+      state.prizes = state.prizes.filter(p => p.id !== prizeId);
+      if (state.currentPrizeId === prizeId) {
+        state.currentPrizeId = state.prizes[0].id;
+      }
+      saveState();
+      renderAll();
     }
 
     function editPrize(id, field, val) {
@@ -345,7 +445,35 @@
       if (!pr) return;
       pr[field] = val;
       saveState();
-      renderPrizes();
+      renderAll();
+    }
+
+    function downloadWinnersCSV() {
+      if (!isAllDrawnComplete()) {
+        alert('尚有獎項名額未抽完，抽完所有獎項後才可下載中獎名單。');
+        return;
+      }
+
+      const rows = [['獎項名稱', '獎品內容', '得獎者姓名', '電子信箱', '電話號碼']];
+      state.prizes.forEach(pr => {
+        const winners = state.participants.filter(p => p.wonPrizeId === pr.id);
+        winners.forEach(w => {
+          rows.push([pr.name, pr.item, w.name, w.email, w.phone]);
+        });
+      });
+
+      const csvBody = rows
+        .map(r => r.map(cell => `"${String(cell ?? '').replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob(['\uFEFF' + csvBody], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const stamp = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `中獎名單_${stamp}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     function normPhone(phone) {
@@ -395,7 +523,6 @@
       const phone = document.getElementById('pPhone').value.trim();
       if (!name || !email || !phone) return;
 
-      // 再次驗證是否已存在於名單
       const dup = findDup(name, email, phone);
       if (dup) {
         setManualMsg('err', `新增攔截：已存在於名單中（${dup.name} / ${dup.email} / ${dup.phone}）。`);
@@ -571,7 +698,7 @@
     }
 
     loadState();
-    if (sessionStorage.getItem('admin_unlocked') === '1') {
+    if (sessionStorage.getItem('admin_unlocked_v2') === '1') {
       document.getElementById('authGate').classList.add('hidden');
       renderAll();
     } else {
