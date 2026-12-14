@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADMIN // 賽伯龐克後台設定</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #06080d;
+      color: #e6edf3;
+    }
+    .font-tech {
+      font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+    }
+    .cyber-grid {
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .cyber-panel {
+      background: rgba(11, 16, 26, 0.9);
+      border: 1px solid rgba(34, 211, 238, 0.2);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #06080d; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col cyber-grid selection:bg-cyan-400 selection:text-slate-950">
+
+  <!-- 密碼鎖定遮罩 -->
+  <div id="authGate" class="fixed inset-0 z-50 bg-[#06080d]/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="cyber-panel rounded-xl max-w-sm w-full p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <span class="font-tech text-xs tracking-widest text-cyan-400 uppercase">AUTH REQUIRED // ADMIN</span>
+        <a href="lottery.html" class="font-tech text-xs text-slate-400 hover:text-cyan-300">← 回展示頁</a>
+      </div>
+      <h1 class="text-xl font-bold text-white mb-1">後台管理驗證</h1>
+      <p class="text-xs text-slate-400 mb-4">請輸入後台存取密碼（預設：<span class="font-tech text-cyan-300">1234</span>）</p>
+      <form onsubmit="verifyPassword(event)" class="space-y-3">
+        <input type="password" id="authInput" autofocus placeholder="輸入密碼..."
+          class="w-full px-3.5 py-2.5 rounded-lg bg-[#05070c] border border-cyan-500/30 font-tech text-sm text-white focus:outline-none focus:border-cyan-400" />
+        <p id="authError" class="hidden text-xs text-rose-400 font-tech">ACCESS DENIED // 密碼錯誤</p>
+        <button type="submit"
+          class="w-full py-2.5 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-bold text-sm transition cursor-pointer">
+          解鎖進入後台
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- 頂部導覽列 -->
+  <header class="border-b border-cyan-500/20 bg-[#080b12]/90 backdrop-blur px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30">
+    <div class="flex items-center gap-3.5">
+      <div class="w-2.5 h-7 bg-fuchsia-400 shadow-[0_0_12px_rgba(232,121,249,0.75)]"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-tech text-xs tracking-widest text-fuchsia-300 uppercase">SYS.LOTTERY // ADMIN</span>
+        </div>
+        <p class="font-tech text-xs text-slate-400 mt-0.5" id="adminStats">POOL: 0 | WON: 0 | TOTAL: 0</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5">
+      <button onclick="changeAdminPassword()"
+        class="font-tech text-xs px-3.5 py-2 rounded border border-slate-700 bg-slate-900 hover:border-cyan-400/50 text-slate-200 transition cursor-pointer">
+        變更密碼
+      </button>
+      <button onclick="lockAdmin()"
+        class="font-tech text-xs px-3.5 py-2 rounded border border-slate-700 bg-slate-900 hover:border-amber-400/50 text-amber-300 transition cursor-pointer">
+        鎖定後台
+      </button>
+      <a href="lottery.html"
+        class="font-tech text-xs px-4 py-2 rounded border border-cyan-400/40 bg-cyan-400/10 hover:bg-cyan-400/20 text-cyan-300 transition">
+        前往投影頁 ↗
+      </a>
+    </div>
+  </header>
+
+  <!-- 後台主內容 -->
+  <main id="adminContent" class="flex-1 max-w-7xl w-full mx-auto p-6 space-y-6">
+
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- 左側：7 個獎項設定 -->
+      <section class="lg:col-span-6 cyber-panel rounded-xl p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="text-lg font-bold text-white">獎項設定 [固定 7 項]</h2>
+            <p class="text-xs text-slate-400 mt-0.5">編輯獎項名稱、獎品內容與名額，即時同步至投影頁</p>
+          </div>
+          <button onclick="resetWinners()"
+            class="font-tech text-xs px-3 py-1.5 rounded border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition cursor-pointer">
+            重置中獎紀錄
+          </button>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-800 font-tech text-[11px] text-slate-400 uppercase">
+                <th class="py-2.5 px-2 w-10">#</th>
+                <th class="py-2.5 px-2">獎項名稱</th>
+                <th class="py-2.5 px-2">獎品內容</th>
+                <th class="py-2.5 px-2 w-20 text-center">名額</th>
+                <th class="py-2.5 px-2 w-16 text-center">已抽</th>
+              </tr>
+            </thead>
+            <tbody id="prizeTableBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 右側：手動新增 + 試算表匯入 -->
+      <section class="lg:col-span-6 space-y-6">
+        <!-- 手動新增（含重複驗證） -->
+        <div class="cyber-panel rounded-xl p-6">
+          <h2 class="text-lg font-bold text-white mb-1">手動新增參加者</h2>
+          <p class="text-xs text-slate-400 mb-4">提交前會再次驗證姓名、電子信箱與電話是否已存在於名單</p>
+
+          <form onsubmit="handleManualAdd(event)" class="space-y-3">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">姓名 *</label>
+                <input type="text" id="pName" required placeholder="王小明"
+                  class="w-full px-3 py-2 rounded-lg bg-[#05070c] border border-slate-700 text-sm text-white focus:outline-none focus:border-cyan-400" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">電子信箱 *</label>
+                <input type="email" id="pEmail" required placeholder="ming@example.com"
+                  class="w-full px-3 py-2 rounded-lg bg-[#05070c] border border-slate-700 font-tech text-sm text-white focus:outline-none focus:border-cyan-400" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-400 mb-1">電話號碼 *</label>
+                <input type="tel" id="pPhone" required placeholder="0912-345-678"
+                  class="w-full px-3 py-2 rounded-lg bg-[#05070c] border border-slate-700 font-tech text-sm text-white focus:outline-none focus:border-cyan-400" />
+              </div>
+            </div>
+
+            <div id="manualMsg" class="hidden text-xs px-3 py-2 rounded-lg border font-medium"></div>
+
+            <div class="flex justify-end gap-2 pt-1">
+              <button type="button" onclick="checkDuplicateOnly()"
+                class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold transition cursor-pointer">
+                驗證是否重複
+              </button>
+              <button type="submit"
+                class="px-4 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 text-xs font-black transition cursor-pointer">
+                驗證並新增
+              </button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 試算表匯入 -->
+        <div class="cyber-panel rounded-xl p-6">
+          <div class="flex items-start justify-between gap-2 mb-3">
+            <div>
+              <h2 class="text-lg font-bold text-white mb-1">試算表批次匯入</h2>
+              <p class="text-xs text-slate-400">支援 <span class="font-tech text-cyan-300">.xlsx / .xls / .csv</span>，欄位：姓名、電子信箱、電話號碼</p>
+            </div>
+            <button onclick="downloadTemplateCSV()"
+              class="font-tech text-xs px-3 py-1.5 rounded border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 transition cursor-pointer">
+              範本 CSV
+            </button>
+          </div>
+
+          <label class="flex flex-col items-center justify-center w-full h-28 border border-dashed border-cyan-500/35 hover:border-cyan-400 rounded-xl cursor-pointer bg-[#05070c]/80 transition">
+            <span class="text-xs text-slate-300 font-medium">點擊選擇或拖曳試算表檔案</span>
+            <span class="font-tech text-[11px] text-slate-500 mt-1">AUTO DEDUPLICATE BY NAME / EMAIL / PHONE</span>
+            <input type="file" id="sheetInput" accept=".xlsx,.xls,.csv" class="hidden" onchange="handleImport(event)" />
+          </label>
+          <div id="importMsg" class="hidden mt-3 text-xs px-3 py-2 rounded-lg border font-medium"></div>
+        </div>
+      </section>
+    </div>
+
+    <!-- 名單總表 -->
+    <section class="cyber-panel rounded-xl p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <div class="flex items-center gap-3">
+          <h2 class="text-lg font-bold text-white">參加者名單</h2>
+          <span id="totalBadge" class="font-tech text-xs px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="searchBox" oninput="renderParticipants()" placeholder="搜尋姓名 / 信箱 / 電話..."
+            class="px-3 py-1.5 rounded-lg bg-[#05070c] border border-slate-700 text-xs text-white focus:outline-none focus:border-cyan-400" />
+          <button onclick="loadDemoPool()"
+            class="text-xs px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 transition cursor-pointer">
+            載入測試名單 (20人)
+          </button>
+          <button onclick="clearAllParticipants()"
+            class="text-xs px-3 py-1.5 rounded-lg border border-rose-500/35 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 transition cursor-pointer">
+            清空名單
+          </button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-96">
+        <table class="w-full text-left border-collapse">
+          <thead class="sticky top-0 bg-[#0b101a] border-b border-slate-800 font-tech text-[11px] text-slate-400 uppercase">
+            <tr>
+              <th class="py-2.5 px-3 w-12">#</th>
+              <th class="py-2.5 px-3">姓名</th>
+              <th class="py-2.5 px-3">電子信箱</th>
+              <th class="py-2.5 px-3">電話號碼</th>
+              <th class="py-2.5 px-3">狀態</th>
+              <th class="py-2.5 px-3 text-right">操作</th>
+            </tr>
+          </thead>
+          <tbody id="participantBody" class="divide-y divide-slate-800/70 text-sm"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'lottery_system_v1';
+    const DEFAULT_PRIZES = [
+      { id: 1, name: '頭獎', item: 'Apple MacBook Air M3', count: 1 },
+      { id: 2, name: '二獎', item: 'iPhone 16 Pro 256GB', count: 1 },
+      { id: 3, name: '三獎', item: 'iPad Air 11 吋', count: 2 },
+      { id: 4, name: '四獎', item: 'AirPods Pro 2', count: 3 },
+      { id: 5, name: '五獎', item: '百貨公司禮券 3,000 元', count: 3 },
+      { id: 6, name: '六獎', item: '超商商品卡 1,000 元', count: 5 },
+      { id: 7, name: '七獎', item: '品牌保溫瓶禮盒', count: 5 }
+    ];
+
+    let state = {
+      adminPassword: '1234',
+      prizes: JSON.parse(JSON.stringify(DEFAULT_PRIZES)),
+      participants: [],
+      currentPrizeId: 1,
+      drawMode: 'single'
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.adminPassword = parsed.adminPassword || '1234';
+          state.prizes = Array.isArray(parsed.prizes) && parsed.prizes.length === 7
+            ? parsed.prizes
+            : JSON.parse(JSON.stringify(DEFAULT_PRIZES));
+          state.participants = Array.isArray(parsed.participants) ? parsed.participants : [];
+          state.currentPrizeId = parsed.currentPrizeId || 1;
+          state.drawMode = parsed.drawMode || 'single';
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        adminPassword: state.adminPassword,
+        prizes: state.prizes,
+        participants: state.participants,
+        currentPrizeId: state.currentPrizeId,
+        drawMode: state.drawMode
+      }));
+      updateStats();
+    }
+
+    // 密碼驗證
+    function verifyPassword(e) {
+      e.preventDefault();
+      const input = document.getElementById('authInput').value;
+      if (input === state.adminPassword) {
+        sessionStorage.setItem('admin_unlocked', '1');
+        document.getElementById('authGate').classList.add('hidden');
+        document.getElementById('authError').classList.add('hidden');
+        renderAll();
+      } else {
+        document.getElementById('authError').classList.remove('hidden');
+      }
+    }
+
+    function lockAdmin() {
+      sessionStorage.removeItem('admin_unlocked');
+      document.getElementById('authInput').value = '';
+      document.getElementById('authGate').classList.remove('hidden');
+    }
+
+    function changeAdminPassword() {
+      const next = prompt('請設定新的後台密碼（至少 4 碼）：');
+      if (!next) return;
+      if (next.trim().length < 4) {
+        alert('密碼長度至少需 4 個字元。');
+        return;
+      }
+      state.adminPassword = next.trim();
+      saveState();
+      alert('後台密碼已更新。');
+    }
+
+    function updateStats() {
+      const pool = state.participants.filter(p => p.wonPrizeId === null && !p.forfeited).length;
+      const won = state.participants.filter(p => p.wonPrizeId !== null).length;
+      document.getElementById('adminStats').textContent =
+        `POOL: ${pool} | WON: ${won} | TOTAL: ${state.participants.length}`;
+      document.getElementById('totalBadge').textContent = `${state.participants.length} 人`;
+    }
+
+    function renderAll() {
+      updateStats();
+      renderPrizes();
+      renderParticipants();
+    }
+
+    function renderPrizes() {
+      const tbody = document.getElementById('prizeTableBody');
+      tbody.innerHTML = '';
+      state.prizes.forEach((pr, idx) => {
+        const won = state.participants.filter(p => p.wonPrizeId === pr.id).length;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td class="py-2 px-2 font-tech text-xs text-slate-500">${idx + 1}</td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeAttr(pr.name)}" onchange="editPrize(${pr.id}, 'name', this.value)"
+              class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400" />
+          </td>
+          <td class="py-2 px-2">
+            <input type="text" value="${escapeAttr(pr.item)}" onchange="editPrize(${pr.id}, 'item', this.value)"
+              class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-white text-xs focus:outline-none focus:border-cyan-400" />
+          </td>
+          <td class="py-2 px-2">
+            <input type="number" min="1" max="500" value="${pr.count}" onchange="editPrize(${pr.id}, 'count', parseInt(this.value, 10) || 1)"
+              class="w-full px-2 py-1.5 rounded bg-[#05070c] border border-slate-700 text-center font-tech text-cyan-300 font-bold text-xs focus:outline-none focus:border-cyan-400" />
+          </td>
+          <td class="py-2 px-2 text-center font-tech text-xs ${won >= pr.count ? 'text-emerald-400' : 'text-slate-400'}">${won}/${pr.count}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function editPrize(id, field, val) {
+      const pr = state.prizes.find(p => p.id === id);
+      if (!pr) return;
+      pr[field] = val;
+      saveState();
+      renderPrizes();
+    }
+
+    function normPhone(phone) {
+      return String(phone || '').replace(/[\s\-()]/g, '').trim();
+    }
+
+    function findDup(name, email, phone) {
+      const n = name.trim().toLowerCase();
+      const e = email.trim().toLowerCase();
+      const ph = normPhone(phone);
+      return state.participants.find(p =>
+        (e && p.email.trim().toLowerCase() === e) ||
+        (ph && normPhone(p.phone) === ph) ||
+        (n && p.name.trim().toLowerCase() === n)
+      );
+    }
+
+    function setManualMsg(kind, text) {
+      const el = document.getElementById('manualMsg');
+      el.classList.remove('hidden', 'bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/35', 'bg-rose-500/15', 'text-rose-300', 'border-rose-500/35', 'bg-amber-500/15', 'text-amber-300', 'border-amber-500/35');
+      if (kind === 'ok') el.classList.add('bg-emerald-500/15', 'text-emerald-300', 'border-emerald-500/35');
+      else if (kind === 'warn') el.classList.add('bg-amber-500/15', 'text-amber-300', 'border-amber-500/35');
+      else el.classList.add('bg-rose-500/15', 'text-rose-300', 'border-rose-500/35');
+      el.textContent = text;
+    }
+
+    function checkDuplicateOnly() {
+      const name = document.getElementById('pName').value.trim();
+      const email = document.getElementById('pEmail').value.trim();
+      const phone = document.getElementById('pPhone').value.trim();
+      if (!name && !email && !phone) {
+        setManualMsg('warn', '請先填寫姓名、電子信箱或電話號碼再驗證。');
+        return;
+      }
+      const dup = findDup(name, email, phone);
+      if (dup) {
+        setManualMsg('err', `名單已包含此人員：${dup.name}（${dup.email} / ${dup.phone}）`);
+      } else {
+        setManualMsg('ok', '驗證通過：名單中尚無此人員，可進行新增。');
+      }
+    }
+
+    function handleManualAdd(e) {
+      e.preventDefault();
+      const name = document.getElementById('pName').value.trim();
+      const email = document.getElementById('pEmail').value.trim();
+      const phone = document.getElementById('pPhone').value.trim();
+      if (!name || !email || !phone) return;
+
+      // 再次驗證是否已存在於名單
+      const dup = findDup(name, email, phone);
+      if (dup) {
+        setManualMsg('err', `新增攔截：已存在於名單中（${dup.name} / ${dup.email} / ${dup.phone}）。`);
+        return;
+      }
+
+      state.participants.unshift({
+        id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name, email, phone, wonPrizeId: null, forfeited: false
+      });
+      saveState();
+      renderAll();
+
+      document.getElementById('pName').value = '';
+      document.getElementById('pEmail').value = '';
+      document.getElementById('pPhone').value = '';
+      setManualMsg('ok', `已驗證無重複並新增：${name}`);
+    }
+
+    function handleImport(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const wb = XLSX.read(new Uint8Array(evt.target.result), { type: 'array' });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+          let added = 0, dups = 0, invalid = 0;
+          rows.forEach(r => {
+            const name = String(r['姓名'] || r['Name'] || r['name'] || '').trim();
+            const email = String(r['電子信箱'] || r['信箱'] || r['Email'] || r['email'] || '').trim();
+            const phone = String(r['電話號碼'] || r['電話'] || r['Phone'] || r['phone'] || '').trim();
+            if (!name || !email || !phone) { invalid++; return; }
+            if (findDup(name, email, phone)) { dups++; return; }
+            state.participants.push({
+              id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+              name, email, phone, wonPrizeId: null, forfeited: false
+            });
+            added++;
+          });
+
+          saveState();
+          renderAll();
+
+          const msg = document.getElementById('importMsg');
+          msg.className = 'mt-3 text-xs px-3 py-2 rounded-lg border bg-cyan-500/15 text-cyan-200 border-cyan-500/35';
+          msg.textContent = `匯入完成：新增 ${added} 筆，略過重複 ${dups} 筆，資料不全 ${invalid} 筆。`;
+        } catch {
+          alert('試算表解析失敗，請確認檔案格式為 .xlsx、.xls 或 .csv。');
+        } finally {
+          e.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadTemplateCSV() {
+      const csv = "\uFEFF姓名,電子信箱,電話號碼\n陳大文,dawen@example.com,0911-222-333\n林小美,mei@example.com,0922-333-444";
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '參加者名單範本.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function renderParticipants() {
+      const tbody = document.getElementById('participantBody');
+      const kw = (document.getElementById('searchBox')?.value || '').trim().toLowerCase();
+      const list = state.participants.filter(p =>
+        p.name.toLowerCase().includes(kw) ||
+        p.email.toLowerCase().includes(kw) ||
+        p.phone.toLowerCase().includes(kw)
+      );
+
+      tbody.innerHTML = '';
+      if (list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="6" class="py-8 text-center text-xs text-slate-500 font-tech">NO PARTICIPANTS FOUND</td></tr>`;
+        return;
+      }
+
+      list.forEach((p, idx) => {
+        let badge = `<span class="font-tech text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">READY</span>`;
+        if (p.wonPrizeId !== null) {
+          const pr = state.prizes.find(x => x.id === p.wonPrizeId);
+          badge = `<span class="text-xs px-2 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-bold">已中：${escapeHtml(pr ? pr.name : '')}</span>`;
+        } else if (p.forfeited) {
+          badge = `<span class="text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300">棄權</span>`;
+        }
+
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-cyan-500/5';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-tech text-xs text-slate-500">${idx + 1}</td>
+          <td class="py-2.5 px-3 font-bold text-white">${escapeHtml(p.name)}</td>
+          <td class="py-2.5 px-3 font-tech text-xs text-slate-300">${escapeHtml(p.email)}</td>
+          <td class="py-2.5 px-3 font-tech text-xs text-slate-300">${escapeHtml(p.phone)}</td>
+          <td class="py-2.5 px-3">${badge}</td>
+          <td class="py-2.5 px-3 text-right">
+            <button onclick="removeParticipant('${p.id}')" class="text-xs text-rose-400 hover:text-rose-300 px-2 py-1 rounded hover:bg-rose-500/10 cursor-pointer">刪除</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function removeParticipant(id) {
+      state.participants = state.participants.filter(p => p.id !== id);
+      saveState();
+      renderAll();
+    }
+
+    function clearAllParticipants() {
+      if (!confirm('確定清空全部參加者名單？')) return;
+      state.participants = [];
+      saveState();
+      renderAll();
+    }
+
+    function resetWinners() {
+      if (!confirm('確定重置所有中獎與棄權狀態？')) return;
+      state.participants.forEach(p => { p.wonPrizeId = null; p.forfeited = false; });
+      saveState();
+      renderAll();
+    }
+
+    function loadDemoPool() {
+      const demos = [
+        ['王小明', 'xiaoming.wang@example.com', '0912-345-001'],
+        ['李佳穎', 'jiaying.lee@example.com', '0912-345-002'],
+        ['張冠宇', 'guanyu.chang@example.com', '0912-345-003'],
+        ['陳怡君', 'yijun.chen@example.com', '0912-345-004'],
+        ['林志明', 'zhiming.lin@example.com', '0912-345-005'],
+        ['黃雅婷', 'yating.huang@example.com', '0912-345-006'],
+        ['周俊傑', 'junjie.chou@example.com', '0912-345-007'],
+        ['吳佩珊', 'peishan.wu@example.com', '0912-345-008'],
+        ['劉建宏', 'jianhong.liu@example.com', '0912-345-009'],
+        ['蔡欣怡', 'xinyi.tsai@example.com', '0912-345-010'],
+        ['楊宗翰', 'zonghan.yang@example.com', '0912-345-011'],
+        ['許惠雯', 'huiwen.hsu@example.com', '0912-345-012'],
+        ['鄭宇翔', 'yuxiang.zheng@example.com', '0912-345-013'],
+        ['謝宛玲', 'wanling.hsieh@example.com', '0912-345-014'],
+        ['郭柏翰', 'bohan.kuo@example.com', '0912-345-015'],
+        ['洪詩涵', 'shihan.hung@example.com', '0912-345-016'],
+        ['邱家豪', 'jiahao.chiu@example.com', '0912-345-017'],
+        ['曾郁婷', 'yuting.tseng@example.com', '0912-345-018'],
+        ['廖冠霖', 'guanlin.liao@example.com', '0912-345-019'],
+        ['徐子晴', 'ziqing.hsu@example.com', '0912-345-020']
+      ];
+      let added = 0;
+      demos.forEach(([name, email, phone]) => {
+        if (!findDup(name, email, phone)) {
+          state.participants.push({
+            id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+            name, email, phone, wonPrizeId: null, forfeited: false
+          });
+          added++;
+        }
+      });
+      saveState();
+      renderAll();
+      alert(`已載入 ${added} 筆測試名單。`);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function escapeAttr(str) {
+      return escapeHtml(str).replace(/'/g, '&#39;');
+    }
+
+    loadState();
+    if (sessionStorage.getItem('admin_unlocked') === '1') {
+      document.getElementById('authGate').classList.add('hidden');
+      renderAll();
+    } else {
+      updateStats();
+    }
+  </script>
+</body>
+</html>

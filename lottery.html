@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DRAW // 賽伯龐克抽獎展示主頁</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.2/dist/confetti.browser.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background-color: #06080d;
+      color: #e6edf3;
+    }
+    .font-tech {
+      font-family: 'JetBrains Mono', 'Noto Sans TC', monospace;
+    }
+    /* 克制的科技感微網格與角框 */
+    .cyber-grid {
+      background-image:
+        linear-gradient(to right, rgba(34, 211, 238, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(34, 211, 238, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+    }
+    .cyber-panel {
+      background: rgba(11, 16, 26, 0.88);
+      border: 1px solid rgba(34, 211, 238, 0.2);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.02);
+    }
+    .cyber-panel-active {
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.12), rgba(232, 121, 249, 0.06));
+      border: 1px solid rgba(34, 211, 238, 0.65);
+      box-shadow: 0 0 24px rgba(34, 211, 238, 0.12);
+    }
+    .rolling-active {
+      border-color: #22d3ee !important;
+      box-shadow: 0 0 32px rgba(34, 211, 238, 0.22), inset 0 0 20px rgba(34, 211, 238, 0.06);
+    }
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-winner {
+      animation: fadeSlideUp 0.35s ease-out forwards;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #06080d; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col cyber-grid selection:bg-cyan-400 selection:text-slate-950">
+
+  <!-- 頂部系統列 -->
+  <header class="border-b border-cyan-500/20 bg-[#080b12]/90 backdrop-blur px-6 py-3.5 flex items-center justify-between sticky top-0 z-40">
+    <div class="flex items-center gap-3.5">
+      <div class="w-2.5 h-7 bg-cyan-400 shadow-[0_0_12px_rgba(34,211,238,0.8)]"></div>
+      <div>
+        <div class="flex items-center gap-2">
+          <span class="font-tech text-xs tracking-widest text-cyan-400 uppercase">SYS.LOTTERY // STAGE</span>
+          <span class="text-[11px] px-1.5 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-tech">LIVE</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5 font-tech" id="headerStats">POOL: 0 | WON: 0 | TOTAL: 0</p>
+      </div>
+    </div>
+
+    <!-- 跳轉至獨立後台頁面 -->
+    <a href="admin.html" id="linkToAdmin"
+      class="font-tech text-xs px-4 py-2 rounded border border-cyan-500/35 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 transition flex items-center gap-2">
+      <span>ADMIN CONSOLE</span>
+      <span>↗</span>
+    </a>
+  </header>
+
+  <!-- 主畫面：左側 7 獎項 + 右側抽獎舞台 -->
+  <main class="flex-1 flex flex-col lg:flex-row">
+    
+    <!-- 左側獎項清單 -->
+    <aside class="w-full lg:w-80 border-b lg:border-b-0 lg:border-r border-cyan-500/15 bg-[#080c14]/75 p-5 flex flex-col">
+      <div class="flex items-center justify-between mb-4">
+        <span class="font-tech text-xs tracking-widest text-slate-400 uppercase">PRIZE SLOTS [07]</span>
+        <span class="text-[11px] text-cyan-400/80 font-tech">SELECT</span>
+      </div>
+      <div id="stagePrizeList" class="space-y-2.5 overflow-y-auto flex-1 pr-1"></div>
+    </aside>
+
+    <!-- 右側抽獎主舞台 -->
+    <section class="flex-1 flex flex-col justify-between p-6 lg:p-10">
+      
+      <!-- 獎項標題 -->
+      <div class="text-center max-w-3xl mx-auto w-full">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded border border-cyan-400/30 bg-cyan-400/5 text-cyan-300 text-xs font-tech tracking-wider mb-3">
+          <span>ACTIVE PRIZE</span>
+          <span>/</span>
+          <span id="stagePrizeProgress">0 / 1</span>
+        </div>
+        <h1 id="stagePrizeTitle" class="text-4xl lg:text-6xl font-black tracking-wide text-white">
+          頭獎
+        </h1>
+        <p id="stagePrizeDesc" class="text-lg lg:text-2xl text-cyan-200/85 font-medium mt-2">
+          Apple MacBook Air M3
+        </p>
+      </div>
+
+      <!-- 中央動畫 / 得獎者顯示 -->
+      <div class="my-8 flex-1 flex flex-col items-center justify-center min-h-[270px]">
+        
+        <!-- 滾動 / 待命框 -->
+        <div id="rollingBox" class="cyber-panel w-full max-w-2xl rounded-xl p-8 lg:p-12 text-center transition-all duration-200">
+          <div id="rollingStatusLabel" class="font-tech text-xs tracking-[0.25em] text-cyan-400/80 uppercase mb-3">
+            STANDBY // READY
+          </div>
+          <div id="rollingName" class="text-4xl lg:text-6xl font-black text-white tracking-wider truncate">
+            等待啟動
+          </div>
+          <div id="rollingEmail" class="font-tech text-base lg:text-xl text-slate-400 mt-3 truncate">
+            PRESS DRAW TO SELECT CANDIDATE
+          </div>
+        </div>
+
+        <!-- 得獎者卡片區 -->
+        <div id="winnersResultArea" class="hidden w-full max-w-5xl">
+          <div class="flex items-center justify-between mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="w-2 h-2 rounded-full bg-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.9)]"></span>
+              <h2 class="font-tech text-sm tracking-wider text-cyan-300 uppercase">CONFIRMED WINNERS</h2>
+            </div>
+            <span class="text-xs text-slate-400">無人認領可點選「重抽」立即補抽</span>
+          </div>
+          <div id="stageWinnerCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+        </div>
+
+      </div>
+
+      <!-- 底部抽獎控制列 -->
+      <div class="cyber-panel max-w-4xl mx-auto w-full rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <span class="font-tech text-xs text-slate-400 uppercase">MODE:</span>
+          <div class="inline-flex rounded-lg bg-[#06080d] p-1 border border-slate-800">
+            <button onclick="setDrawMode('single')" id="modeSingle"
+              class="px-3.5 py-1.5 rounded text-xs font-bold transition bg-cyan-500 text-slate-950">
+              一個一個抽
+            </button>
+            <button onclick="setDrawMode('all')" id="modeAll"
+              class="px-3.5 py-1.5 rounded text-xs font-bold transition text-slate-400 hover:text-white">
+              一次全抽
+            </button>
+          </div>
+        </div>
+
+        <button onclick="startDraw()" id="btnStartDraw"
+          class="px-7 py-3 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-base tracking-wide shadow-[0_0_20px_rgba(34,211,238,0.3)] active:scale-[0.99] transition cursor-pointer">
+          開始抽獎
+        </button>
+      </div>
+
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = 'lottery_system_v1';
+    const DEFAULT_PRIZES = [
+      { id: 1, name: '頭獎', item: 'Apple MacBook Air M3', count: 1 },
+      { id: 2, name: '二獎', item: 'iPhone 16 Pro 256GB', count: 1 },
+      { id: 3, name: '三獎', item: 'iPad Air 11 吋', count: 2 },
+      { id: 4, name: '四獎', item: 'AirPods Pro 2', count: 3 },
+      { id: 5, name: '五獎', item: '百貨公司禮券 3,000 元', count: 3 },
+      { id: 6, name: '六獎', item: '超商商品卡 1,000 元', count: 5 },
+      { id: 7, name: '七獎', item: '品牌保溫瓶禮盒', count: 5 }
+    ];
+
+    let state = {
+      prizes: JSON.parse(JSON.stringify(DEFAULT_PRIZES)),
+      participants: [],
+      currentPrizeId: 1,
+      drawMode: 'single',
+      isDrawing: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state.prizes = Array.isArray(parsed.prizes) && parsed.prizes.length === 7
+            ? parsed.prizes
+            : JSON.parse(JSON.stringify(DEFAULT_PRIZES));
+          state.participants = Array.isArray(parsed.participants) ? parsed.participants : [];
+          state.currentPrizeId = parsed.currentPrizeId || 1;
+          state.drawMode = parsed.drawMode || 'single';
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+    }
+
+    function saveState() {
+      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...existing,
+        prizes: state.prizes,
+        participants: state.participants,
+        currentPrizeId: state.currentPrizeId,
+        drawMode: state.drawMode
+      }));
+      updateStats();
+    }
+
+    // 監聽其他分頁（例如後台頁）的 storage 變更
+    window.addEventListener('storage', (e) => {
+      if (e.key === STORAGE_KEY && !state.isDrawing) {
+        loadState();
+        updateStats();
+        renderStage();
+      }
+    });
+
+    function getEligible() {
+      return state.participants.filter(p => p.wonPrizeId === null && !p.forfeited);
+    }
+
+    function updateStats() {
+      const eligible = getEligible().length;
+      const won = state.participants.filter(p => p.wonPrizeId !== null).length;
+      document.getElementById('headerStats').textContent =
+        `POOL: ${eligible} | WON: ${won} | TOTAL: ${state.participants.length}`;
+    }
+
+    function setDrawMode(mode) {
+      if (state.isDrawing) return;
+      state.drawMode = mode;
+      saveState();
+      const sBtn = document.getElementById('modeSingle');
+      const aBtn = document.getElementById('modeAll');
+      if (mode === 'single') {
+        sBtn.className = 'px-3.5 py-1.5 rounded text-xs font-bold transition bg-cyan-500 text-slate-950';
+        aBtn.className = 'px-3.5 py-1.5 rounded text-xs font-bold transition text-slate-400 hover:text-white';
+      } else {
+        aBtn.className = 'px-3.5 py-1.5 rounded text-xs font-bold transition bg-cyan-500 text-slate-950';
+        sBtn.className = 'px-3.5 py-1.5 rounded text-xs font-bold transition text-slate-400 hover:text-white';
+      }
+      updateDrawButton();
+    }
+
+    function selectPrize(id) {
+      if (state.isDrawing) return;
+      state.currentPrizeId = id;
+      saveState();
+      renderStage();
+    }
+
+    function renderStage() {
+      const listEl = document.getElementById('stagePrizeList');
+      listEl.innerHTML = '';
+
+      state.prizes.forEach(prize => {
+        const winners = state.participants.filter(p => p.wonPrizeId === prize.id);
+        const done = winners.length >= prize.count;
+        const active = prize.id === state.currentPrizeId;
+
+        const btn = document.createElement('button');
+        btn.onclick = () => selectPrize(prize.id);
+        btn.className = `w-full text-left p-3.5 rounded-lg transition flex items-center justify-between ${
+          active ? 'cyber-panel-active' : 'cyber-panel hover:border-cyan-400/40'
+        }`;
+        btn.innerHTML = `
+          <div class="min-w-0 pr-2">
+            <div class="flex items-center gap-2">
+              <span class="font-bold text-sm ${active ? 'text-cyan-300' : 'text-slate-100'}">${escapeHtml(prize.name)}</span>
+              ${done ? '<span class="text-[10px] font-tech px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">DONE</span>' : ''}
+            </div>
+            <div class="text-xs text-slate-400 truncate mt-0.5">${escapeHtml(prize.item)}</div>
+          </div>
+          <span class="font-tech text-xs font-bold ${done ? 'text-emerald-400' : 'text-cyan-400'}">${winners.length}/${prize.count}</span>
+        `;
+        listEl.appendChild(btn);
+      });
+
+      const prize = state.prizes.find(p => p.id === state.currentPrizeId) || state.prizes[0];
+      const winners = state.participants.filter(p => p.wonPrizeId === prize.id);
+
+      document.getElementById('stagePrizeTitle').textContent = prize.name;
+      document.getElementById('stagePrizeDesc').textContent = prize.item;
+      document.getElementById('stagePrizeProgress').textContent = `${winners.length} / ${prize.count}`;
+
+      setDrawMode(state.drawMode);
+      renderWinners(winners);
+      updateDrawButton();
+    }
+
+    function updateDrawButton() {
+      const prize = state.prizes.find(p => p.id === state.currentPrizeId);
+      const winners = state.participants.filter(p => p.wonPrizeId === prize.id);
+      const rem = Math.max(0, prize.count - winners.length);
+      const btn = document.getElementById('btnStartDraw');
+
+      if (rem === 0) {
+        btn.disabled = true;
+        btn.textContent = '名額已抽完';
+        btn.className = 'px-7 py-3 rounded-lg bg-slate-800 text-slate-500 font-bold text-sm cursor-not-allowed';
+      } else {
+        btn.disabled = false;
+        const n = state.drawMode === 'single' ? 1 : rem;
+        btn.textContent = state.drawMode === 'single' ? '開始抽獎 [1名]' : `一次全抽 [${n}名]`;
+        btn.className = 'px-7 py-3 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-base tracking-wide shadow-[0_0_20px_rgba(34,211,238,0.3)] active:scale-[0.99] transition cursor-pointer';
+      }
+    }
+
+    function renderWinners(winners) {
+      const rollingBox = document.getElementById('rollingBox');
+      const resultArea = document.getElementById('winnersResultArea');
+      const container = document.getElementById('stageWinnerCards');
+
+      if (winners.length === 0) {
+        rollingBox.classList.remove('hidden');
+        resultArea.classList.add('hidden');
+        document.getElementById('rollingStatusLabel').textContent = 'STANDBY // READY';
+        document.getElementById('rollingName').textContent = '等待啟動';
+        document.getElementById('rollingEmail').textContent = 'PRESS DRAW TO SELECT CANDIDATE';
+        return;
+      }
+
+      rollingBox.classList.add('hidden');
+      resultArea.classList.remove('hidden');
+      container.innerHTML = '';
+
+      winners.forEach((w, i) => {
+        const card = document.createElement('div');
+        card.className = 'animate-winner cyber-panel border-cyan-400/45 rounded-xl p-5 flex flex-col justify-between';
+        card.innerHTML = `
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="font-tech text-[11px] px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30">
+                WIN #${String(i + 1).padStart(2, '0')}
+              </span>
+              <button onclick="forfeitAndRedraw('${w.id}')"
+                class="font-tech text-[11px] px-2.5 py-1 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500 text-rose-300 hover:text-white transition cursor-pointer">
+                無人認領 / 重抽
+              </button>
+            </div>
+            <div class="text-2xl lg:text-3xl font-black text-white truncate">${escapeHtml(w.name)}</div>
+            <div class="font-tech text-sm text-cyan-300/90 mt-1.5 truncate">${escapeHtml(w.email)}</div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function startDraw(forceCount = null) {
+      if (state.isDrawing) return;
+      const prize = state.prizes.find(p => p.id === state.currentPrizeId);
+      const winners = state.participants.filter(p => p.wonPrizeId === prize.id);
+      const rem = Math.max(0, prize.count - winners.length);
+      if (rem <= 0) return;
+
+      const countToDraw = forceCount !== null ? forceCount : (state.drawMode === 'single' ? 1 : rem);
+      const pool = getEligible();
+      if (pool.length < countToDraw) {
+        alert(`有效抽獎人數不足（剩餘 ${pool.length} 人，需抽出 ${countToDraw} 人），請至後台新增名單。`);
+        return;
+      }
+
+      state.isDrawing = true;
+      const btn = document.getElementById('btnStartDraw');
+      btn.disabled = true;
+      btn.textContent = '抽獎運算中...';
+
+      const rollingBox = document.getElementById('rollingBox');
+      const resultArea = document.getElementById('winnersResultArea');
+      rollingBox.classList.remove('hidden');
+      rollingBox.classList.add('rolling-active');
+      resultArea.classList.add('hidden');
+
+      document.getElementById('rollingStatusLabel').textContent = `SCANNING POOL // ${countToDraw} TARGET(S)`;
+      const nameEl = document.getElementById('rollingName');
+      const emailEl = document.getElementById('rollingEmail');
+
+      const duration = 2000;
+      const start = Date.now();
+      const interval = setInterval(() => {
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        nameEl.textContent = pick.name;
+        emailEl.textContent = pick.email;
+        if (Date.now() - start >= duration) {
+          clearInterval(interval);
+          finalizeDraw(countToDraw);
+        }
+      }, 55);
+    }
+
+    function finalizeDraw(countToDraw) {
+      const pool = getEligible();
+      const shuffled = [...pool];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      const chosen = shuffled.slice(0, countToDraw);
+      chosen.forEach(c => {
+        const item = state.participants.find(p => p.id === c.id);
+        if (item) item.wonPrizeId = state.currentPrizeId;
+      });
+
+      state.isDrawing = false;
+      document.getElementById('rollingBox').classList.remove('rolling-active');
+      saveState();
+      renderStage();
+
+      if (typeof confetti === 'function') {
+        confetti({
+          particleCount: 70,
+          spread: 70,
+          colors: ['#22d3ee', '#e879f9', '#f8fafc'],
+          origin: { y: 0.65 }
+        });
+      }
+    }
+
+    function forfeitAndRedraw(participantId) {
+      if (state.isDrawing) return;
+      const person = state.participants.find(p => p.id === participantId);
+      if (!person) return;
+
+      if (!confirm(`確認「${person.name}」無人認領？將取消此席次並立即重抽 1 位。`)) return;
+
+      person.wonPrizeId = null;
+      person.forfeited = true;
+      saveState();
+
+      if (getEligible().length === 0) {
+        alert('抽獎池已無可用人員。');
+        renderStage();
+        return;
+      }
+      startDraw(1);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    loadState();
+    updateStats();
+    renderStage();
+  </script>
+</body>
+</html>
