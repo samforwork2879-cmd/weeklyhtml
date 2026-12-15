@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <title>虛擬個資生成器 (1000筆)</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; padding: 2rem; max-width: 800px; margin: auto; }
+    button { padding: 10px 18px; font-size: 15px; cursor: pointer; margin-right: 10px; border-radius: 6px; border: 1px solid #ccc; background: #f8f9fa; }
+    button:hover { background: #e2e6ea; }
+    textarea { width: 100%; height: 320px; margin-top: 1rem; font-family: monospace; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h2>台灣虛擬測試資料生成器</h2>
+  <button onclick="generate(1000)">重新生成 1,000 筆</button>
+  <button onclick="downloadCSV()">下載 CSV 檔</button>
+  <button onclick="downloadJSON()">下載 JSON 檔</button>
+  <textarea id="preview" readonly></textarea>
+
+  <script>
+    const surnames = ["陳","林","黃","張","李","王","吳","劉","蔡","楊","許","鄭","謝","洪","郭","邱","曾","廖","賴","徐","周","葉","蘇","莊","呂","江","何","蕭","羅","高","潘","簡","朱","鍾","彭","游","詹","胡","施","沈","余","盧","梁","趙","顏","柯","翁","魏","孫","戴"];
+    const nameChars = ["怡","君","雅","婷","宗","翰","家","豪","冠","宇","欣","怡","詩","涵","承","恩","宇","軒","宜","臻","柏","翰","彥","廷","品","妍","宥","廷","子","晴","語","彤","建","宏","俊","傑","淑","芬","美","惠","志","明","文","華","佩","珊","佳","穎","郁","雯","哲","瑋","凱","翔","庭","瑋","思","穎","鈺","婷"];
+    const domains = ["example.com", "testmail.tw", "demo.org", "sample.net", "mockdata.io"];
+    
+    let currentData = [];
+
+    function generate(count) {
+      const usedPhones = new Set();
+      const usedEmails = new Set();
+      currentData = [];
+
+      while (currentData.length < count) {
+        // 1. 生成姓名
+        const surname = surnames[Math.floor(Math.random() * surnames.length)];
+        const char1 = nameChars[Math.floor(Math.random() * nameChars.length)];
+        const char2 = nameChars[Math.floor(Math.random() * nameChars.length)];
+        const fullName = surname + char1 + char2;
+
+        // 2. 生成台灣手機號碼 (09XX-XXXXXX)
+        const prefix = "09" + String(Math.floor(Math.random() * 90) + 10);
+        const suffix = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+        const phone = `${prefix}${suffix}`;
+
+        // 3. 生成不重複電子信箱
+        const idNum = currentData.length + 1;
+        const randTag = Math.random().toString(36).substring(2, 6);
+        const domain = domains[Math.floor(Math.random() * domains.length)];
+        const email = `user_${String(idNum).padStart(4, '0')}_${randTag}@${domain}`;
+
+        if (!usedPhones.has(phone) && !usedEmails.has(email)) {
+          usedPhones.add(phone);
+          usedEmails.add(email);
+          currentData.push({ id: idNum, name: fullName, phone, email });
+        }
+      }
+
+      document.getElementById("preview").value = currentData
+        .slice(0, 50)
+        .map(r => `${r.id}\t${r.name}\t${r.phone}\t${r.email}`)
+        .join("\n") + "\n\n... (上方預覽前 50 筆，完整 1,000 筆請點擊上方按鈕下載)";
+    }
+
+    function downloadCSV() {
+      const header = "編號,姓名,電話號碼,電子信箱\n";
+      const rows = currentData.map(r => `${r.id},${r.name},${r.phone},${r.email}`).join("\n");
+      const blob = new Blob(["\uFEFF" + header + rows], { type: "text/csv;charset=utf-8;" });
+      triggerDownload(blob, "mock_users_1000.csv");
+    }
+
+    function downloadJSON() {
+      const blob = new Blob([JSON.stringify(currentData, null, 2)], { type: "application/json" });
+      triggerDownload(blob, "mock_users_1000.json");
+    }
+
+    function triggerDownload(blob, filename) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    generate(1000);
+  </script>
+</body>
+</html>
