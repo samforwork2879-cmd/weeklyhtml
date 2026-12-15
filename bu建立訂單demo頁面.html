@@ -47,6 +47,33 @@
       border-left-color: #0284c7 !important;
     }
 
+    .drag-handle {
+      cursor: grab;
+      color: #94a3b8;
+      user-select: none;
+      line-height: 1;
+      padding: 2px 4px;
+      border-radius: 4px;
+    }
+
+    .drag-handle:hover {
+      color: #475569;
+      background-color: #e2e8f0;
+    }
+
+    .detail-header-card.dragging {
+      opacity: 0.45;
+      cursor: grabbing;
+    }
+
+    .detail-header-card.drag-over-top {
+      border-top: 3px solid #2563eb !important;
+    }
+
+    .detail-header-card.drag-over-bottom {
+      border-bottom: 3px solid #2563eb !important;
+    }
+
     .center-detail-panel {
       border-left-width: 4px !important;
     }
@@ -126,7 +153,7 @@
       <div>
         <h1 class="h3 fw-bold mb-1">BU優化 — 主單與明細建立表單</h1>
         <p class="text-secondary small mb-0">
-          左側新增子作業表單與選擇明細標頭；中間呈現點選明細設定與多筆子明細；右側直立式呈現簽核關卡預覽
+          左側新增子作業表單與拖拉排序明細標頭；中間呈現點選明細設定與多筆子明細；右側直立式呈現簽核關卡預覽
         </p>
       </div>
       <button type="button" class="btn btn-outline-secondary btn-sm" id="btnResetAll">
@@ -186,7 +213,7 @@
 
             <div class="card-body">
               <div class="d-flex justify-content-between align-items-center mb-2">
-                <span class="fw-bold small text-secondary">明細標頭清單（依建立順序）</span>
+                <span class="fw-bold small text-secondary">明細標頭清單（可拖拉排序）</span>
                 <span class="badge text-bg-light border" id="detailCountBadge">0 筆</span>
               </div>
               <div id="detailHeaderList" class="d-flex flex-column gap-2"></div>
@@ -261,8 +288,7 @@
         formName: "移倉表單明細",
         steps: [
           { order: 1, dept: "產品課/供應鍊課", level: "課主管", sla: "通知/簽核" },
-          { order: 2, dept: "產品課/營運管理處", level: "部長/部主管", sla: "通知/簽核" },
-          // { order: 3, dept: "物流課", level: "課長", sla: "通知" }
+          { order: 2, dept: "產品課/營運管理處", level: "部長/部主管", sla: "通知/簽核" }
         ]
       },
       RP: {
@@ -280,6 +306,7 @@
     let subRowCounter = 0;
     let details = [];
     let selectedDetailUid = null;
+    let draggedDetailUid = null;
 
     function generateRandomOrdNo() {
       const now = new Date();
@@ -376,6 +403,12 @@
       return details.find((d) => d.uid === selectedDetailUid) || null;
     }
 
+    function resequenceDetails() {
+      details.forEach((d, idx) => {
+        d.seq = idx + 1;
+      });
+    }
+
     function addDetailItem(type) {
       detailCounter += 1;
       const uid = `dtl_${detailCounter}`;
@@ -421,14 +454,66 @@
 
     function removeDetailItem(event, uid) {
       event.stopPropagation();
-      details = details
-        .filter((d) => d.uid !== uid)
-        .map((d, idx) => ({ ...d, seq: idx + 1 }));
+      details = details.filter((d) => d.uid !== uid);
+      resequenceDetails();
 
       if (selectedDetailUid === uid) {
         selectedDetailUid = details.length > 0 ? details[details.length - 1].uid : null;
       }
       renderAll();
+    }
+
+    function handleDragStart(event, uid) {
+      draggedDetailUid = uid;
+      event.dataTransfer.effectAllowed = "move";
+      event.dataTransfer.setData("text/plain", uid);
+      event.currentTarget.classList.add("dragging");
+    }
+
+    function handleDragOver(event, targetUid) {
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "move";
+      if (!draggedDetailUid || draggedDetailUid === targetUid) return;
+
+      const card = event.currentTarget;
+      const rect = card.getBoundingClientRect();
+      const isAfter = event.clientY - rect.top > rect.height / 2;
+
+      card.classList.remove("drag-over-top", "drag-over-bottom");
+      card.classList.add(isAfter ? "drag-over-bottom" : "drag-over-top");
+    }
+
+    function handleDragLeave(event) {
+      event.currentTarget.classList.remove("drag-over-top", "drag-over-bottom");
+    }
+
+    function handleDrop(event, targetUid) {
+      event.preventDefault();
+      const card = event.currentTarget;
+      const rect = card.getBoundingClientRect();
+      const isAfter = event.clientY - rect.top > rect.height / 2;
+      card.classList.remove("drag-over-top", "drag-over-bottom");
+
+      if (!draggedDetailUid || draggedDetailUid === targetUid) return;
+
+      const fromIndex = details.findIndex((d) => d.uid === draggedDetailUid);
+      if (fromIndex === -1) return;
+
+      const [movedItem] = details.splice(fromIndex, 1);
+      let toIndex = details.findIndex((d) => d.uid === targetUid);
+      if (isAfter) toIndex += 1;
+
+      details.splice(toIndex, 0, movedItem);
+      resequenceDetails();
+      renderAll();
+    }
+
+    function handleDragEnd(event) {
+      draggedDetailUid = null;
+      event.currentTarget.classList.remove("dragging");
+      document.querySelectorAll(".detail-header-card").forEach((el) => {
+        el.classList.remove("drag-over-top", "drag-over-bottom");
+      });
     }
 
     function updateDetailField(uid, field, value) {
@@ -479,17 +564,26 @@
             <div
               class="card border detail-header-card ${isActive ? "active" : ""}"
               data-type="${dtl.type}"
+              draggable="true"
               onclick="selectDetail('${dtl.uid}')"
+              ondragstart="handleDragStart(event, '${dtl.uid}')"
+              ondragover="handleDragOver(event, '${dtl.uid}')"
+              ondragleave="handleDragLeave(event)"
+              ondrop="handleDrop(event, '${dtl.uid}')"
+              ondragend="handleDragEnd(event)"
             >
               <div class="card-body p-3">
                 <div class="d-flex justify-content-between align-items-start gap-2">
-                  <div>
-                    <div class="d-flex align-items-center flex-wrap gap-1">
-                      <strong class="small">明細 #${dtl.seq}</strong>
-                      ${getBadgeHtml(dtl.type)}
+                  <div class="d-flex align-items-start gap-2">
+                    <span class="drag-handle mt-1" title="拖拉以調整順序">⋮⋮</span>
+                    <div>
+                      <div class="d-flex align-items-center flex-wrap gap-1">
+                        <strong class="small">明細 #${dtl.seq}</strong>
+                        ${getBadgeHtml(dtl.type)}
+                      </div>
+                      <div class="text-secondary small mt-1">明細ID：${dtl.detailId}</div>
+                      <div class="text-secondary small">子明細數：${dtl.subRows.length} 筆</div>
                     </div>
-                    <div class="text-secondary small mt-1">明細ID：${dtl.detailId}</div>
-                    <div class="text-secondary small">子明細數：${dtl.subRows.length} 筆</div>
                   </div>
                   <button
                     type="button"
@@ -656,8 +750,7 @@
               <div class="col-md-6">
                 <label class="form-label form-label-sm fw-semibold">改前商品</label>
                 <div class="input-group input-group-sm">
-                  <input type="text" class="form-control" value="${row.beforeItem}" readonly />
-                  <select class="form-select" aria-label="切換商品" onchange="applyMockDbProduct('${uid}', '${rowUid}', this.value)" style="max-width: 145px;">
+                  <select class="form-select" aria-label="切換商品" onchange="applyMockDbProduct('${uid}', '${rowUid}', this.value)" style="max-width: 150px;">
                     <option value="SB984" ${row.beforeItem === "SB984" ? "selected" : ""}>SB984</option>
                     <option value="SB985" ${row.beforeItem === "SB985" ? "selected" : ""}>SB985</option>
                     <option value="SB986" ${row.beforeItem === "SB986" ? "selected" : ""}>SB986</option>
