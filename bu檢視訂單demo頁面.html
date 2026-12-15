@@ -1,423 +1,553 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>BU優化 - 主單明細檢視與主管簽核作業</title>
-  <!-- 引入 Bootstrap 5 CSS -->
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <style>
-    body {
-      background-color: #f1f5f9;
-      color: #1e293b;
-    }
-
-    .master-card {
-      border-top: 4px solid #0d6efd !important;
-    }
-
-    .workflow-card {
-      border-top: 4px solid #6366f1 !important;
-    }
-
-    @media (min-width: 1200px) {
-      .sticky-col {
-        position: sticky;
-        top: 1.25rem;
-        z-index: 10;
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>BU優化 - 主單明細檢視與主管簽核作業</title>
+    <!-- 引入 Bootstrap 5 CSS -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      body {
+        background-color: #f1f5f9;
+        color: #1e293b;
       }
-    }
 
-    .detail-header-item {
-      cursor: pointer;
-      transition: background-color 0.15s ease;
-    }
-    .detail-header-item:hover {
-      background-color: #f8fafc;
-    }
-    .detail-header-item.active-item {
-      background-color: #eff6ff !important;
-      border-left: 4px solid #0d6efd !important;
-    }
+      .master-card {
+        border-top: 4px solid #0d6efd !important;
+      }
 
-    .active-detail-card.is-pending {
-      border-top: 4px solid #f59e0b !important;
-    }
-    .active-detail-card.is-approved {
-      border-top: 4px solid #198754 !important;
-    }
-    .active-detail-card.is-rejected {
-      border-top: 4px solid #dc3545 !important;
-    }
+      .workflow-card {
+        border-top: 4px solid #6366f1 !important;
+      }
 
-    .seq-circle {
-      width: 28px;
-      height: 28px;
-      border-radius: 50%;
-      background-color: #0d6efd;
-      color: #fff;
-      font-size: 0.85rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      flex-shrink: 0;
-    }
-
-    /* 右側直立式審核關卡進度 (Vertical Stepper) */
-    .v-stepper {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .v-step {
-      display: flex;
-      align-items: flex-start;
-      gap: 14px;
-      position: relative;
-      padding-bottom: 22px;
-    }
-
-    .v-step:last-child {
-      padding-bottom: 0;
-    }
-
-    .v-step:not(:last-child)::before {
-      content: "";
-      position: absolute;
-      left: 15px;
-      top: 32px;
-      width: 2px;
-      height: calc(100% - 32px);
-      background-color: #cbd5e1;
-      z-index: 1;
-    }
-
-    .v-step.done:not(:last-child)::before {
-      background-color: #198754;
-    }
-
-    .v-step-dot {
-      width: 32px;
-      height: 32px;
-      border-radius: 50%;
-      background-color: #e2e8f0;
-      color: #475569;
-      font-size: 0.85rem;
-      font-weight: 700;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      z-index: 2;
-      flex-shrink: 0;
-      margin-top: 2px;
-    }
-
-    .v-step.done .v-step-dot {
-      background-color: #198754;
-      color: #fff;
-    }
-
-    .v-step.active .v-step-dot {
-      background-color: #f59e0b;
-      color: #fff;
-      box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
-    }
-
-    .v-step.reject .v-step-dot {
-      background-color: #dc3545;
-      color: #fff;
-    }
-
-    .v-step-content {
-      flex: 1;
-      background-color: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px 12px;
-    }
-
-    .v-step.active .v-step-content {
-      background-color: #fffbeb;
-      border-color: #fcd34d;
-    }
-
-    .v-step.done .v-step-content {
-      border-color: #bbf7d0;
-    }
-
-    .v-step.reject .v-step-content {
-      background-color: #fef2f2;
-      border-color: #fecaca;
-    }
-
-    .bu-page-nav {
-      border: 1px solid #e2e8f0;
-      border-radius: 0.75rem;
-      background: #fff;
-      box-shadow: 0 0.125rem 0.25rem rgba(15, 23, 42, 0.05);
-    }
-
-    .bu-page-nav .nav-link {
-      color: #475569;
-      font-weight: 600;
-      border-radius: 0.5rem;
-    }
-
-    .bu-page-nav .nav-link.active {
-      color: #fff;
-      background: #0d6efd;
-    }
-  </style>
-</head>
-<body class="py-4">
-
-<div class="container-fluid px-3 px-lg-4" style="max-width: 1560px;">
-  <nav class="bu-page-nav d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 mb-3" aria-label="BU作業頁面導覽">
-    <span class="small fw-bold text-secondary px-2">BU優化作業</span>
-    <div class="nav nav-pills gap-1">
-      <a class="nav-link" href="bu建立訂單demo頁面.html">建立訂單</a>
-      <a class="nav-link active" href="bu檢視訂單demo頁面.html" aria-current="page">檢視與簽核</a>
-    </div>
-  </nav>
-  <!-- 頂部標題列 -->
-  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div class="d-flex flex-wrap align-items-center gap-2">
-      <h1 class="h4 fw-bold mb-0">BU優化作業｜主單檢視與主管簽核</h1>
-      <span class="badge rounded-pill text-bg-primary px-3 py-2">產品課主管</span>
-    </div>
-    <span class="text-secondary small">左側點選明細標頭切換｜中間顯示單筆明細｜右側查看直立關卡進度</span>
-  </div>
-
-  <!-- 三欄配置：左(主單標頭+明細清單) / 中(單筆明細與簽核) / 右(直立式審核關卡進度) -->
-  <div class="row g-4 align-items-start">
-    <!-- 左側欄位：主單標頭 + 明細標頭清單 -->
-    <aside class="col-12 col-lg-4 col-xl-3 sticky-col">
-      <!-- 主單標頭 -->
-      <div class="card master-card border-0 shadow-sm mb-3">
-        <div class="card-body p-4">
-          <div class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3">
-            <div>
-              <div class="text-secondary small">主單ID</div>
-              <div class="fs-5 fw-bold text-primary" id="master-id-display">Main_202611270001</div>
-            </div>
-            <div id="master-status-badge"></div>
-          </div>
-
-          <div class="row g-2 small">
-            <div class="col-6 col-lg-12">
-              <span class="text-secondary">建立者：</span>
-              <span class="fw-semibold">測試員一</span>
-            </div>
-            <div class="col-6 col-lg-12">
-              <span class="text-secondary">建立時間：</span>
-              <span class="fw-semibold">2026-11-27 09:15:30</span>
-            </div>
-            <div class="col-12">
-              <span class="text-secondary">ord編號：</span>
-              <span class="fw-semibold text-secondary" id="master-ord-display">待所有明細執行完畢後產生</span>
-            </div>
-            <div class="col-12">
-              <span class="text-secondary">簽核進度：</span>
-              <span class="fw-semibold" id="master-progress-display">1 / 3 筆已簽核完成</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- 左側明細標頭清單 -->
-      <div class="card border-0 shadow-sm">
-        <div class="card-header bg-white py-2 px-3 small fw-bold text-secondary d-flex justify-content-between align-items-center">
-          <span>明細標頭清單（點選切換）</span>
-          <span id="detail-count-badge" class="badge text-bg-light border text-dark">3 筆</span>
-        </div>
-        <div class="list-group list-group-flush" id="detail-header-list"></div>
-      </div>
-    </aside>
-
-    <!-- 中間主要欄位：只呈現目前點選的那一筆明細 -->
-    <main class="col-12 col-lg-8 col-xl-6" id="active-detail-container"></main>
-
-    <!-- 右側欄位：直立式審核關卡進度 -->
-    <aside class="col-12 col-xl-3 sticky-col" id="right-workflow-container"></aside>
-  </div>
-</div>
-
-<!-- Bootstrap Toast 提示元件 -->
-<div class="toast-container position-fixed bottom-0 end-0 p-3">
-  <div id="liveToast" class="toast align-items-center text-bg-dark border-0" role="alert" aria-live="assertive" aria-atomic="true">
-    <div class="d-flex">
-      <div class="toast-body" id="toast-message">操作已完成</div>
-      <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="關閉"></button>
-    </div>
-  </div>
-</div>
-
-<!-- 引入 Bootstrap 5 JS Bundle -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-<script>
-  const formData = {
-    masterId: "Main_202611270001",
-    creator: "測試員一",
-    createTime: "2026-11-27 09:15:30",
-    ordNo: null,
-    selectedSeq: 2, // 左側目前點選的明細序號
-    details: [
-      {
-        seq: 1,
-        detailId: "SC202611270001",
-        formType: "SC",
-        formTypeLabel: "狀況別表單",
-        status: 1, // 0:待簽 / 1:核准 / 2:駁回
-        remark: "客戶急單需求，經品保確認外觀瑕疵不影響功能，申請轉為良品出貨。",
-        workflow: [
-          { order: 1, dept: "物流課", role: "關卡層級：課長", status: "done", user: "物流課長", time: "2026-11-27 09:22" }
-        ],
-        auditLog: {
-          reviewer: "物流課長",
-          time: "2026-11-27 09:35:12",
-          comment: "已核對品保檢驗報告編號 #QC-882，同意轉為良品。"
-        },
-        subData: {
-          sourceWarehouse: "88 桃園總倉",
-          itemCode: "SB984",
-          itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
-          lotNo: "20260529",
-          location: "Q000",
-          qty: 120,
-          beforeStatus: "A01",
-          afterStatus: "A99"
-        }
-      },
-      {
-        seq: 2,
-        detailId: "TR202611270001",
-        formType: "TR",
-        formTypeLabel: "移倉表單",
-        status: 0,
-        remark: "配合高雄發貨中心下週出貨排程，提前將序號 1 轉良品之庫存移撥至南區倉。",
-        workflow: [
-          { order: 1, dept: "產品課", role: "關卡層級：課主管", status: "active", user: "待您簽核", time: "2026-11-27 09:25" },
-          { order: 2, dept: "產品課", role: "關卡層級：部主管", status: "wait", user: "產品部主管", time: "" },
-          { order: 3, dept: "物流課", role: "關卡層級：課長", status: "wait", user: "物流課長", time: "" }
-        ],
-        auditLog: null,
-        subData: {
-          beforeWarehouse: "88 桃園總倉",
-          afterWarehouse: "03 路竹倉",
-          itemCode: "SB984",
-          itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
-          lotNo: "20260529",
-          location: "Q000",
-          qty: 120,
-          estArrivalDate: "2026-12-10",
-          transferOrderNo: "系統生成"
-        }
-      },
-      {
-        seq: 3,
-        detailId: "RP202611270001",
-        formType: "RP",
-        formTypeLabel: "改包裝表單",
-        status: 0,
-        remark: "出口日本客戶指定需更換為日文防潮彩盒包裝，並貼附專屬條碼標籤。",
-        workflow: [
-          { order: 1, dept: "產品課", role: "關卡層級：課主管", status: "active", user: "待您簽核", time: "" },
-          { order: 2, dept: "產品課", role: "關卡層級：部主管", status: "wait", user: "產品部主管", time: "" },
-          { order: 3, dept: "物流課", role: "關卡層級：課長", status: "wait", user: "物流課長", time: "" }
-        ],
-        auditLog: null,
-        subData: {
-          beforeItem: "SB984",
-          beforeItemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
-          beforeSpec: "1箱/20入",
-          beforeStatus: "A01",
-          qty: 120,
-          afterItem: "SB985",
-          afterItemName: "BANANAL香氛沐浴乳香梨小蒼蘭-改",
-          afterSpec: "1箱/20入",
-          afterStatus: "A99",
-          estStartDate: "2026-11-30",
-          estEndDate: "2026-12-03",
-          workDays: 3,
-          unitCost: 45.50
+      @media (min-width: 1200px) {
+        .sticky-col {
+          position: sticky;
+          top: 1.25rem;
+          z-index: 10;
         }
       }
-    ]
-  };
 
-  function getDetailStatusInfo(status) {
-    switch (status) {
-      case 0:
-        return { text: "待簽核", badgeClass: "text-bg-warning", cardClass: "is-pending" };
-      case 1:
-        return { text: "已核准", badgeClass: "text-bg-success", cardClass: "is-approved" };
-      case 2:
-        return { text: "已駁回", badgeClass: "text-bg-danger", cardClass: "is-rejected" };
-      default:
-        return { text: "未知", badgeClass: "text-bg-secondary", cardClass: "" };
-    }
-  }
+      .detail-header-item {
+        cursor: pointer;
+        transition: background-color 0.15s ease;
+      }
+      .detail-header-item:hover {
+        background-color: #f8fafc;
+      }
+      .detail-header-item.active-item {
+        background-color: #eff6ff !important;
+        border-left: 4px solid #0d6efd !important;
+      }
 
-  function getFormTypeBadge(type) {
-    switch (type) {
-      case "TR":
-        return `<span class="badge text-bg-primary">TR 移倉</span>`;
-      case "SC":
-        return `<span class="badge text-bg-warning text-dark">SC 狀況別</span>`;
-      case "RP":
-        return `<span class="badge text-bg-success">RP 改包裝</span>`;
-      default:
-        return `<span class="badge text-bg-secondary">${type}</span>`;
-    }
-  }
+      .active-detail-card.is-pending {
+        border-top: 4px solid #f59e0b !important;
+      }
+      .active-detail-card.is-approved {
+        border-top: 4px solid #198754 !important;
+      }
+      .active-detail-card.is-rejected {
+        border-top: 4px solid #dc3545 !important;
+      }
 
-  function updateMasterHeader() {
-    const total = formData.details.length;
-    const approvedCount = formData.details.filter(d => d.status === 1).length;
-    const rejectedCount = formData.details.filter(d => d.status === 2).length;
-    const pendingCount = formData.details.filter(d => d.status === 0).length;
+      .seq-circle {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background-color: #0d6efd;
+        color: #fff;
+        font-size: 0.85rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+      }
 
-    const statusBadgeEl = document.getElementById("master-status-badge");
-    const ordEl = document.getElementById("master-ord-display");
-    const progressEl = document.getElementById("master-progress-display");
-    const countBadgeEl = document.getElementById("detail-count-badge");
+      /* 右側直立式審核關卡進度 (Vertical Stepper) */
+      .v-stepper {
+        display: flex;
+        flex-direction: column;
+      }
 
-    countBadgeEl.textContent = `${total} 筆`;
-    progressEl.textContent = `${approvedCount + rejectedCount} / ${total} 筆已處理（核准 ${approvedCount}、駁回 ${rejectedCount}）`;
+      .v-step {
+        display: flex;
+        align-items: flex-start;
+        gap: 14px;
+        position: relative;
+        padding-bottom: 22px;
+      }
 
-    if (pendingCount > 0) {
-      statusBadgeEl.innerHTML = `<span class="badge text-bg-warning px-3 py-2">0 - 處理中</span>`;
-      ordEl.textContent = "待所有明細執行完畢後產生";
-      ordEl.className = "fw-semibold text-secondary";
-    } else if (rejectedCount === total) {
-      statusBadgeEl.innerHTML = `<span class="badge text-bg-danger px-3 py-2">2 - 全部駁回</span>`;
-      ordEl.textContent = "不產生庫存扣帳單";
-      ordEl.className = "fw-semibold text-danger";
-    } else if (rejectedCount > 0 && approvedCount > 0) {
-      statusBadgeEl.innerHTML = `<span class="badge text-bg-info text-dark px-3 py-2">3 - 部分駁回</span>`;
-      ordEl.textContent = "ORD-20261127-7741 (僅針對核准明細扣帳)";
-      ordEl.className = "fw-semibold text-success";
-    } else {
-      statusBadgeEl.innerHTML = `<span class="badge text-bg-success px-3 py-2">1 - 已完成</span>`;
-      ordEl.textContent = "ORD-20261127-7741 (已執行庫存異動)";
-      ordEl.className = "fw-semibold text-success";
-    }
-  }
+      .v-step:last-child {
+        padding-bottom: 0;
+      }
 
-  function renderLeftDetailHeaders() {
-    const listEl = document.getElementById("detail-header-list");
-    listEl.innerHTML = formData.details.map(item => {
-      const st = getDetailStatusInfo(item.status);
-      const isSelected = formData.selectedSeq === item.seq;
+      .v-step:not(:last-child)::before {
+        content: "";
+        position: absolute;
+        left: 15px;
+        top: 32px;
+        width: 2px;
+        height: calc(100% - 32px);
+        background-color: #cbd5e1;
+        z-index: 1;
+      }
 
-      let summaryLine = "";
-      if (item.formType === "SC") summaryLine = `${item.subData.itemCode}｜${item.subData.qty} PCS`;
-      if (item.formType === "TR") summaryLine = `${item.subData.beforeWarehouse.split(" ")[0]} ➔ ${item.subData.afterWarehouse.split(" ")[0]} (${item.subData.qty} PCS)`;
-      if (item.formType === "RP") summaryLine = `${item.subData.beforeItem} ➔ ${item.subData.afterItem} (${item.subData.qty} PCS)`;
+      .v-step.done:not(:last-child)::before {
+        background-color: #198754;
+      }
 
-      return `
+      .v-step-dot {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background-color: #e2e8f0;
+        color: #475569;
+        font-size: 0.85rem;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+        z-index: 2;
+        flex-shrink: 0;
+        margin-top: 2px;
+      }
+
+      .v-step.done .v-step-dot {
+        background-color: #198754;
+        color: #fff;
+      }
+
+      .v-step.active .v-step-dot {
+        background-color: #f59e0b;
+        color: #fff;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+      }
+
+      .v-step.reject .v-step-dot {
+        background-color: #dc3545;
+        color: #fff;
+      }
+
+      .v-step-content {
+        flex: 1;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 10px 12px;
+      }
+
+      .v-step.active .v-step-content {
+        background-color: #fffbeb;
+        border-color: #fcd34d;
+      }
+
+      .v-step.done .v-step-content {
+        border-color: #bbf7d0;
+      }
+
+      .v-step.reject .v-step-content {
+        background-color: #fef2f2;
+        border-color: #fecaca;
+      }
+
+      .bu-page-nav {
+        border: 1px solid #e2e8f0;
+        border-radius: 0.75rem;
+        background: #fff;
+        box-shadow: 0 0.125rem 0.25rem rgba(15, 23, 42, 0.05);
+      }
+
+      .bu-page-nav .nav-link {
+        color: #475569;
+        font-weight: 600;
+        border-radius: 0.5rem;
+      }
+
+      .bu-page-nav .nav-link.active {
+        color: #fff;
+        background: #0d6efd;
+      }
+    </style>
+  </head>
+  <body class="py-4">
+    <div class="container-fluid px-3 px-lg-4" style="max-width: 1560px">
+      <nav
+        class="bu-page-nav d-flex flex-wrap align-items-center justify-content-between gap-2 p-2 mb-3"
+        aria-label="BU作業頁面導覽"
+      >
+        <span class="small fw-bold text-secondary px-2">BU優化作業</span>
+        <div class="nav nav-pills gap-1">
+          <a class="nav-link" href="bu建立訂單demo頁面.html">建立訂單</a>
+          <a
+            class="nav-link active"
+            href="bu檢視訂單demo頁面.html"
+            aria-current="page"
+            >檢視與簽核</a
+          >
+        </div>
+      </nav>
+      <!-- 頂部標題列 -->
+      <div
+        class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3"
+      >
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <h1 class="h4 fw-bold mb-0">BU優化作業｜主單檢視與主管簽核</h1>
+          <span class="badge rounded-pill text-bg-primary px-3 py-2"
+            >產品課主管</span
+          >
+        </div>
+        <span class="text-secondary small"
+          >左側點選明細標頭切換｜中間顯示單筆明細｜右側查看直立關卡進度</span
+        >
+      </div>
+
+      <!-- 三欄配置：左(主單標頭+明細清單) / 中(單筆明細與簽核) / 右(直立式審核關卡進度) -->
+      <div class="row g-4 align-items-start">
+        <!-- 左側欄位：主單標頭 + 明細標頭清單 -->
+        <aside class="col-12 col-lg-4 col-xl-3 sticky-col">
+          <!-- 主單標頭 -->
+          <div class="card master-card border-0 shadow-sm mb-3">
+            <div class="card-body p-4">
+              <div
+                class="d-flex justify-content-between align-items-start gap-2 border-bottom pb-3 mb-3"
+              >
+                <div>
+                  <div class="text-secondary small">主單ID</div>
+                  <div class="fs-5 fw-bold text-primary" id="master-id-display">
+                    Main_202611270001
+                  </div>
+                </div>
+                <div id="master-status-badge"></div>
+              </div>
+
+              <div class="row g-2 small">
+                <div class="col-6 col-lg-12">
+                  <span class="text-secondary">建立者：</span>
+                  <span class="fw-semibold">測試員一</span>
+                </div>
+                <div class="col-6 col-lg-12">
+                  <span class="text-secondary">建立時間：</span>
+                  <span class="fw-semibold">2026-11-27 09:15:30</span>
+                </div>
+                <div class="col-12">
+                  <span class="text-secondary">ord編號：</span>
+                  <span
+                    class="fw-semibold text-secondary"
+                    id="master-ord-display"
+                    >待所有明細執行完畢後產生</span
+                  >
+                </div>
+                <div class="col-12">
+                  <span class="text-secondary">簽核進度：</span>
+                  <span class="fw-semibold" id="master-progress-display"
+                    >1 / 3 筆已簽核完成</span
+                  >
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 左側明細標頭清單 -->
+          <div class="card border-0 shadow-sm">
+            <div
+              class="card-header bg-white py-2 px-3 small fw-bold text-secondary d-flex justify-content-between align-items-center"
+            >
+              <span>明細標頭清單（點選切換）</span>
+              <span
+                id="detail-count-badge"
+                class="badge text-bg-light border text-dark"
+                >3 筆</span
+              >
+            </div>
+            <div
+              class="list-group list-group-flush"
+              id="detail-header-list"
+            ></div>
+          </div>
+        </aside>
+
+        <!-- 中間主要欄位：只呈現目前點選的那一筆明細 -->
+        <main
+          class="col-12 col-lg-8 col-xl-6"
+          id="active-detail-container"
+        ></main>
+
+        <!-- 右側欄位：直立式審核關卡進度 -->
+        <aside
+          class="col-12 col-xl-3 sticky-col"
+          id="right-workflow-container"
+        ></aside>
+      </div>
+    </div>
+
+    <!-- Bootstrap Toast 提示元件 -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3">
+      <div
+        id="liveToast"
+        class="toast align-items-center text-bg-dark border-0"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+      >
+        <div class="d-flex">
+          <div class="toast-body" id="toast-message">操作已完成</div>
+          <button
+            type="button"
+            class="btn-close btn-close-white me-2 m-auto"
+            data-bs-dismiss="toast"
+            aria-label="關閉"
+          ></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 引入 Bootstrap 5 JS Bundle -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+      const formData = {
+        masterId: "Main_202611270001",
+        creator: "測試員一",
+        createTime: "2026-11-27 09:15:30",
+        ordNo: null,
+        selectedSeq: 2, // 左側目前點選的明細序號
+        details: [
+          {
+            seq: 1,
+            detailId: "SC202611270001",
+            formType: "SC",
+            formTypeLabel: "狀況別表單",
+            status: 1, // 0:待簽 / 1:核准 / 2:駁回
+            remark:
+              "客戶急單需求，經品保確認外觀瑕疵不影響功能，申請轉為良品出貨。",
+            workflow: [
+              {
+                order: 1,
+                dept: "物流課",
+                role: "關卡層級：課長",
+                status: "done",
+                user: "物流課長",
+                time: "2026-11-27 09:22",
+              },
+            ],
+            auditLog: {
+              reviewer: "物流課長",
+              time: "2026-11-27 09:35:12",
+              comment: "已核對品保檢驗報告編號 #QC-882，同意轉為良品。",
+            },
+            subData: {
+              sourceWarehouse: "88 桃園總倉",
+              itemCode: "SB984",
+              itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+              lotNo: "20260529",
+              location: "Q000",
+              qty: 120,
+              beforeStatus: "A01",
+              afterStatus: "A99",
+            },
+          },
+          {
+            seq: 2,
+            detailId: "TR202611270001",
+            formType: "TR",
+            formTypeLabel: "移倉表單",
+            status: 0,
+            remark:
+              "配合高雄發貨中心下週出貨排程，提前將序號 1 轉良品之庫存移撥至南區倉。",
+            workflow: [
+              {
+                order: 1,
+                dept: "產品課",
+                role: "關卡層級：課主管",
+                status: "active",
+                user: "待您簽核",
+                time: "2026-11-27 09:25",
+              },
+              {
+                order: 2,
+                dept: "產品課",
+                role: "關卡層級：部主管",
+                status: "wait",
+                user: "產品部主管",
+                time: "",
+              },
+              {
+                order: 3,
+                dept: "物流課",
+                role: "關卡層級：課長",
+                status: "wait",
+                user: "物流課長",
+                time: "",
+              },
+            ],
+            auditLog: null,
+            subData: {
+              beforeWarehouse: "88 桃園總倉",
+              afterWarehouse: "03 路竹倉",
+              itemCode: "SB984",
+              itemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+              lotNo: "20260529",
+              location: "Q000",
+              qty: 120,
+              estArrivalDate: "2026-12-10",
+              transferOrderNo: "系統生成",
+            },
+          },
+          {
+            seq: 3,
+            detailId: "RP202611270001",
+            formType: "RP",
+            formTypeLabel: "改包裝表單",
+            status: 0,
+            remark:
+              "出口日本客戶指定需更換為日文防潮彩盒包裝，並貼附專屬條碼標籤。",
+            workflow: [
+              {
+                order: 1,
+                dept: "產品課",
+                role: "關卡層級：課主管",
+                status: "active",
+                user: "待您簽核",
+                time: "",
+              },
+              {
+                order: 2,
+                dept: "產品課",
+                role: "關卡層級：部主管",
+                status: "wait",
+                user: "產品部主管",
+                time: "",
+              },
+              {
+                order: 3,
+                dept: "物流課",
+                role: "關卡層級：課長",
+                status: "wait",
+                user: "物流課長",
+                time: "",
+              },
+            ],
+            auditLog: null,
+            subData: {
+              beforeItem: "SB984",
+              beforeItemName: "BANANAL香氛沐浴乳香梨小蒼蘭",
+              beforeSpec: "1箱/20入",
+              beforeStatus: "A01",
+              qty: 120,
+              afterItem: "SB985",
+              afterItemName: "BANANAL香氛沐浴乳香梨小蒼蘭-改",
+              afterSpec: "1箱/20入",
+              afterStatus: "A99",
+              estStartDate: "2026-11-30",
+              estEndDate: "2026-12-03",
+              workDays: 3,
+              unitCost: 45.5,
+            },
+          },
+        ],
+      };
+
+      function getDetailStatusInfo(status) {
+        switch (status) {
+          case 0:
+            return {
+              text: "待簽核",
+              badgeClass: "text-bg-warning",
+              cardClass: "is-pending",
+            };
+          case 1:
+            return {
+              text: "已核准",
+              badgeClass: "text-bg-success",
+              cardClass: "is-approved",
+            };
+          case 2:
+            return {
+              text: "已駁回",
+              badgeClass: "text-bg-danger",
+              cardClass: "is-rejected",
+            };
+          default:
+            return {
+              text: "未知",
+              badgeClass: "text-bg-secondary",
+              cardClass: "",
+            };
+        }
+      }
+
+      function getFormTypeBadge(type) {
+        switch (type) {
+          case "TR":
+            return `<span class="badge text-bg-primary">TR 移倉</span>`;
+          case "SC":
+            return `<span class="badge text-bg-warning text-dark">SC 狀況別</span>`;
+          case "RP":
+            return `<span class="badge text-bg-success">RP 改包裝</span>`;
+          default:
+            return `<span class="badge text-bg-secondary">${type}</span>`;
+        }
+      }
+
+      function updateMasterHeader() {
+        const total = formData.details.length;
+        const approvedCount = formData.details.filter(
+          (d) => d.status === 1,
+        ).length;
+        const rejectedCount = formData.details.filter(
+          (d) => d.status === 2,
+        ).length;
+        const pendingCount = formData.details.filter(
+          (d) => d.status === 0,
+        ).length;
+
+        const statusBadgeEl = document.getElementById("master-status-badge");
+        const ordEl = document.getElementById("master-ord-display");
+        const progressEl = document.getElementById("master-progress-display");
+        const countBadgeEl = document.getElementById("detail-count-badge");
+
+        countBadgeEl.textContent = `${total} 筆`;
+        progressEl.textContent = `${approvedCount + rejectedCount} / ${total} 筆已處理（核准 ${approvedCount}、駁回 ${rejectedCount}）`;
+
+        if (pendingCount > 0) {
+          statusBadgeEl.innerHTML = `<span class="badge text-bg-warning px-3 py-2">0 - 處理中</span>`;
+          ordEl.textContent = "待所有明細執行完畢後產生";
+          ordEl.className = "fw-semibold text-secondary";
+        } else if (rejectedCount === total) {
+          statusBadgeEl.innerHTML = `<span class="badge text-bg-danger px-3 py-2">2 - 全部駁回</span>`;
+          ordEl.textContent = "不產生庫存扣帳單";
+          ordEl.className = "fw-semibold text-danger";
+        } else if (rejectedCount > 0 && approvedCount > 0) {
+          statusBadgeEl.innerHTML = `<span class="badge text-bg-info text-dark px-3 py-2">3 - 部分駁回</span>`;
+          ordEl.textContent = "ORD-20261127-7741 (僅針對核准明細扣帳)";
+          ordEl.className = "fw-semibold text-success";
+        } else {
+          statusBadgeEl.innerHTML = `<span class="badge text-bg-success px-3 py-2">1 - 已完成</span>`;
+          ordEl.textContent = "ORD-20261127-7741 (已執行庫存異動)";
+          ordEl.className = "fw-semibold text-success";
+        }
+      }
+
+      function renderLeftDetailHeaders() {
+        const listEl = document.getElementById("detail-header-list");
+        listEl.innerHTML = formData.details
+          .map((item) => {
+            const st = getDetailStatusInfo(item.status);
+            const isSelected = formData.selectedSeq === item.seq;
+
+            let summaryLine = "";
+            if (item.formType === "SC")
+              summaryLine = `${item.subData.itemCode}｜${item.subData.qty} PCS`;
+            if (item.formType === "TR")
+              summaryLine = `${item.subData.beforeWarehouse.split(" ")[0]} ➔ ${item.subData.afterWarehouse.split(" ")[0]} (${item.subData.qty} PCS)`;
+            if (item.formType === "RP")
+              summaryLine = `${item.subData.beforeItem} ➔ ${item.subData.afterItem} (${item.subData.qty} PCS)`;
+
+            return `
         <div class="list-group-item detail-header-item ${isSelected ? "active-item" : ""} py-3 px-3"
              onclick="selectDetail(${item.seq})">
           <div class="d-flex justify-content-between align-items-center mb-1">
@@ -431,28 +561,31 @@
           <div class="text-secondary small text-truncate">${summaryLine}</div>
         </div>
       `;
-    }).join("");
-  }
+          })
+          .join("");
+      }
 
-  function selectDetail(seq) {
-    formData.selectedSeq = seq;
-    renderAll();
-  }
+      function selectDetail(seq) {
+        formData.selectedSeq = seq;
+        renderAll();
+      }
 
-  function stepDetail(offset) {
-    const idx = formData.details.findIndex(d => d.seq === formData.selectedSeq);
-    const nextIdx = idx + offset;
-    if (nextIdx >= 0 && nextIdx < formData.details.length) {
-      formData.selectedSeq = formData.details[nextIdx].seq;
-      renderAll();
-    }
-  }
+      function stepDetail(offset) {
+        const idx = formData.details.findIndex(
+          (d) => d.seq === formData.selectedSeq,
+        );
+        const nextIdx = idx + offset;
+        if (nextIdx >= 0 && nextIdx < formData.details.length) {
+          formData.selectedSeq = formData.details[nextIdx].seq;
+          renderAll();
+        }
+      }
 
-  function renderSubFormFields(item) {
-    const d = item.subData;
+      function renderSubFormFields(item) {
+        const d = item.subData;
 
-    if (item.formType === "SC") {
-      return `
+        if (item.formType === "SC") {
+          return `
         <div class="card border bg-light mb-3">
           <div class="card-body">
             <div class="row g-3">
@@ -504,10 +637,10 @@
           </div>
         </div>
       `;
-    }
+        }
 
-    if (item.formType === "TR") {
-      return `
+        if (item.formType === "TR") {
+          return `
         <div class="card border bg-light mb-3">
           <div class="card-body">
             <div class="row g-3">
@@ -559,11 +692,13 @@
           </div>
         </div>
       `;
-    }
+        }
 
-    if (item.formType === "RP") {
-      const totalCost = (d.qty * d.unitCost).toLocaleString("zh-TW", { minimumFractionDigits: 2 });
-      return `
+        if (item.formType === "RP") {
+          const totalCost = (d.qty * d.unitCost).toLocaleString("zh-TW", {
+            minimumFractionDigits: 2,
+          });
+          return `
         <div class="card border bg-light mb-3">
           <div class="card-body">
             <div class="row g-3">
@@ -621,27 +756,28 @@
           </div>
         </div>
       `;
-    }
-  }
-
-  // 右側：直立式審核關卡進度
-  function renderRightWorkflow(item) {
-    const container = document.getElementById("right-workflow-container");
-    const stepsHtml = item.workflow.map(step => {
-      let statusBadge = `<span class="badge text-bg-secondary">待前關完成</span>`;
-      let dotIcon = step.order;
-
-      if (step.status === "done") {
-        statusBadge = `<span class="badge text-bg-success">已核准</span>`;
-        dotIcon = "✓";
-      } else if (step.status === "active") {
-        statusBadge = `<span class="badge text-bg-warning">審核中</span>`;
-      } else if (step.status === "reject") {
-        statusBadge = `<span class="badge text-bg-danger">已駁回</span>`;
-        dotIcon = "✕";
+        }
       }
 
-      return `
+      // 右側：直立式審核關卡進度
+      function renderRightWorkflow(item) {
+        const container = document.getElementById("right-workflow-container");
+        const stepsHtml = item.workflow
+          .map((step) => {
+            let statusBadge = `<span class="badge text-bg-secondary">待前關完成</span>`;
+            let dotIcon = step.order;
+
+            if (step.status === "done") {
+              statusBadge = `<span class="badge text-bg-success">已核准</span>`;
+              dotIcon = "✓";
+            } else if (step.status === "active") {
+              statusBadge = `<span class="badge text-bg-warning">審核中</span>`;
+            } else if (step.status === "reject") {
+              statusBadge = `<span class="badge text-bg-danger">已駁回</span>`;
+              dotIcon = "✕";
+            }
+
+            return `
         <div class="v-step ${step.status}">
           <div class="v-step-dot">${dotIcon}</div>
           <div class="v-step-content">
@@ -655,9 +791,49 @@
           </div>
         </div>
       `;
-    }).join("");
+          })
+          .join("");
 
-    container.innerHTML = `
+        const lastStep = item.workflow?.at(-1);
+        const statusHtml =
+          item.formTypeLabel === "移倉表單" && item.workflow?.at(-1)
+            ? (() => {
+                let statusBadge = `<span class="badge text-bg-secondary">待前關完成</span>`;
+                let dotIcon = lastStep.order;
+
+                if (lastStep.status === "done") {
+                  statusBadge = `<span class="badge text-bg-warning">移倉中</span>`;
+                  dotIcon = "-";
+                }
+
+                return `
+        <div class="v-step ${lastStep.status}">
+          <div class="v-step-dot"></div>
+          <div class="v-step-content">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-bold small">${lastStep.dept}</span>
+              ${statusBadge}
+            </div>
+            <div class="text-secondary small">${lastStep.role}</div>
+            <div class="text-dark small fw-semibold mt-1">簽核人：${lastStep.user}</div>
+            ${lastStep.time ? `<div class="text-secondary" style="font-size: 0.75rem;">時間：${lastStep.time}</div>` : ""}
+          </div>
+        </div>
+      `;
+              })()
+            : `
+      <div class="v-step">
+          <div class="v-step-dot">-</div>
+          <div class="v-step-content">
+            <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="fw-bold small">-</span>
+              <span class="badge text-bg-secondary">無此進度</span>
+            </div>
+          </div>
+        </div>
+      `;
+
+        container.innerHTML = `
       <div class="card workflow-card border-0 shadow-sm">
         <div class="card-header bg-white py-3 px-4 border-bottom">
           <div class="fw-bold small text-primary">審核關卡進度（直立式）</div>
@@ -667,12 +843,22 @@
           <div class="v-stepper">${stepsHtml}</div>
         </div>
       </div>
+      <br />
+      <div class="card workflow-card border-0 shadow-sm">
+        <div class="card-header bg-white py-3 px-4 border-bottom">
+          <div class="fw-bold small text-primary">執行關卡進度</div>
+          <div class="text-secondary" style="font-size: 0.78rem;">物流執行進度確認</div>
+        </div>
+        <div class="card-body p-4">
+          <div class="v-stepper">${statusHtml}</div>
+        </div>
+      </div>
     `;
-  }
+      }
 
-  function renderApprovalSection(item) {
-    if (item.status === 0) {
-      return `
+      function renderApprovalSection(item) {
+        if (item.status === 0) {
+          return `
         <div class="card border-warning bg-warning-subtle">
           <div class="card-body">
             <div class="fw-bold mb-2">✍️ 主管簽核作業（明細序號 #${item.seq}）</div>
@@ -684,11 +870,11 @@
           </div>
         </div>
       `;
-    } else {
-      const isApproved = item.status === 1;
-      const resultText = isApproved ? "核准通過" : "駁回退件";
-      const titleClass = isApproved ? "text-success" : "text-danger";
-      return `
+        } else {
+          const isApproved = item.status === 1;
+          const resultText = isApproved ? "核准通過" : "駁回退件";
+          const titleClass = isApproved ? "text-success" : "text-danger";
+          return `
         <div class="card border bg-light">
           <div class="card-body">
             <div class="fw-bold ${titleClass} mb-2">${isApproved ? "✓" : "✕"} 簽核紀錄：${resultText}</div>
@@ -700,24 +886,26 @@
           </div>
         </div>
       `;
-    }
-  }
+        }
+      }
 
-  function renderActiveDetail() {
-    const container = document.getElementById("active-detail-container");
-    const idx = formData.details.findIndex(d => d.seq === formData.selectedSeq);
-    const item = idx >= 0 ? formData.details[idx] : formData.details[0];
+      function renderActiveDetail() {
+        const container = document.getElementById("active-detail-container");
+        const idx = formData.details.findIndex(
+          (d) => d.seq === formData.selectedSeq,
+        );
+        const item = idx >= 0 ? formData.details[idx] : formData.details[0];
 
-    if (!item) {
-      container.innerHTML = `<div class="alert alert-secondary">目前無可檢視的明細資料。</div>`;
-      return null;
-    }
+        if (!item) {
+          container.innerHTML = `<div class="alert alert-secondary">目前無可檢視的明細資料。</div>`;
+          return null;
+        }
 
-    const st = getDetailStatusInfo(item.status);
-    const hasPrev = idx > 0;
-    const hasNext = idx < formData.details.length - 1;
+        const st = getDetailStatusInfo(item.status);
+        const hasPrev = idx > 0;
+        const hasNext = idx < formData.details.length - 1;
 
-    container.innerHTML = `
+        container.innerHTML = `
       <div class="card active-detail-card ${st.cardClass} border-0 shadow-sm">
         <div class="card-header bg-white py-3 px-4 border-bottom">
           <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -740,66 +928,67 @@
       </div>
     `;
 
-    return item;
-  }
+        return item;
+      }
 
-  function renderAll() {
-    updateMasterHeader();
-    renderLeftDetailHeaders();
-    const activeItem = renderActiveDetail();
-    if (activeItem) {
-      renderRightWorkflow(activeItem);
-    }
-  }
+      function renderAll() {
+        updateMasterHeader();
+        renderLeftDetailHeaders();
+        const activeItem = renderActiveDetail();
+        if (activeItem) {
+          renderRightWorkflow(activeItem);
+        }
+      }
 
-  function handleDecision(seq, newStatus) {
-    const feedbackEl = document.getElementById(`feedback-${seq}`);
-    const comment = feedbackEl ? feedbackEl.value.trim() : "";
+      function handleDecision(seq, newStatus) {
+        const feedbackEl = document.getElementById(`feedback-${seq}`);
+        const comment = feedbackEl ? feedbackEl.value.trim() : "";
 
-    if (newStatus === 2 && !comment) {
-      alert("駁回明細時，請在「審核回饋」欄位輸入原因，方便申請人修正！");
-      feedbackEl.focus();
-      return;
-    }
+        if (newStatus === 2 && !comment) {
+          alert("駁回明細時，請在「審核回饋」欄位輸入原因，方便申請人修正！");
+          feedbackEl.focus();
+          return;
+        }
 
-    const target = formData.details.find(d => d.seq === seq);
-    if (!target) return;
+        const target = formData.details.find((d) => d.seq === seq);
+        if (!target) return;
 
-    const now = new Date();
-    const fullTimeStr = `2026-11-27 ${now.toTimeString().slice(0, 8)}`;
+        const now = new Date();
+        const fullTimeStr = `2026-11-27 ${now.toTimeString().slice(0, 8)}`;
 
-    target.status = newStatus;
-    target.auditLog = {
-      reviewer: "王大明 (2700AB課 課長)",
-      time: fullTimeStr,
-      comment: comment || (newStatus === 1 ? "同意辦理。" : "")
-    };
+        target.status = newStatus;
+        target.auditLog = {
+          reviewer: "王大明 (2700AB課 課長)",
+          time: fullTimeStr,
+          comment: comment || (newStatus === 1 ? "同意辦理。" : ""),
+        };
 
-    const activeStep = target.workflow.find(w => w.status === "active");
-    if (activeStep) {
-      activeStep.status = newStatus === 1 ? "done" : "reject";
-      activeStep.user = "王大明 (您)";
-      activeStep.time = fullTimeStr;
-    }
+        const activeStep = target.workflow.find((w) => w.status === "active");
+        if (activeStep) {
+          activeStep.status = newStatus === 1 ? "done" : "reject";
+          activeStep.user = "王大明 (您)";
+          activeStep.time = fullTimeStr;
+        }
 
-    const nextPending = formData.details.find(d => d.status === 0);
-    if (nextPending) {
-      formData.selectedSeq = nextPending.seq;
-    }
+        const nextPending = formData.details.find((d) => d.status === 0);
+        if (nextPending) {
+          formData.selectedSeq = nextPending.seq;
+        }
 
-    renderAll();
-    showToast(`明細序號 #${seq} (${target.detailId}) 已完成${newStatus === 1 ? "核准" : "駁回"}！`);
-  }
+        renderAll();
+        showToast(
+          `明細序號 #${seq} (${target.detailId}) 已完成${newStatus === 1 ? "核准" : "駁回"}！`,
+        );
+      }
 
-  function showToast(msg) {
-    document.getElementById("toast-message").textContent = msg;
-    const toastEl = document.getElementById("liveToast");
-    const toast = bootstrap.Toast.getOrCreateInstance(toastEl);
-    toast.show();
-  }
+      function showToast(msg) {
+        document.getElementById("toast-message").textContent = msg;
+        const toastEl = document.getElementById("liveToast");
+        const toast = bootstrap.Toast.getOrCreateInstance(toastEl);
+        toast.show();
+      }
 
-  renderAll();
-</script>
-
-</body>
+      renderAll();
+    </script>
+  </body>
 </html>
