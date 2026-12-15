@@ -148,6 +148,65 @@
 </head>
 <body class="min-h-screen flex flex-col cyber-grid selection:bg-cyan-400 selection:text-slate-950">
 
+  <!-- 系統說明與注意事項彈窗 -->
+  <div id="systemNoticeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#04060a]/85 backdrop-blur-sm">
+    <div class="animate-winner w-full max-w-xl rounded-2xl border border-cyan-400/50 bg-[#0b101a] shadow-[0_0_40px_rgba(34,211,238,0.2)] overflow-hidden">
+      <!-- 彈窗頂部 -->
+      <div class="px-6 py-4 border-b border-cyan-500/20 bg-gradient-to-r from-cyan-500/15 via-transparent to-fuchsia-500/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.9)]"></span>
+          <span class="font-tech text-xs tracking-widest text-cyan-300 uppercase">SYSTEM BRIEFING // NOTICE</span>
+        </div>
+        <button onclick="closeNoticeModal()" aria-label="關閉說明"
+          class="font-tech text-xs px-2.5 py-1 rounded border border-slate-700 hover:border-cyan-400/50 text-slate-400 hover:text-white transition cursor-pointer">
+          ESC / ✕
+        </button>
+      </div>
+
+      <!-- 彈窗內容 -->
+      <div class="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div>
+          <h2 class="text-xl font-black text-white tracking-wide">系統說明與操作注意事項</h2>
+          <p class="text-xs text-slate-400 mt-1">開始現場抽獎前，請先確認以下運作規則與投影操作方式：</p>
+        </div>
+
+        <!-- 系統功能說明 -->
+        <div class="rounded-xl border border-cyan-500/20 bg-[#070b13] p-4 space-y-2.5">
+          <div class="font-tech text-xs text-cyan-400 tracking-wider uppercase">01 // 操作模式與投影功能</div>
+          <ul class="text-sm text-slate-300 space-y-2 leading-relaxed list-disc pl-5">
+            <li><strong class="text-white">事前設定：</strong>請先點擊右上角 <span class="font-tech text-cyan-300">ADMIN CONSOLE</span> 匯入參與者名單並設定獎項與名額。</li>
+            <li><strong class="text-white">兩種抽獎模式：</strong>支援「<span class="text-cyan-300">一個一個抽</span>」（逐名揭曉當前獎項）與「<span class="text-cyan-300">一次全抽</span>」（一次抽出所有剩餘獎項並開啟全獎項跑馬燈總覽）。</li>
+            <li><strong class="text-white">投影最佳化：</strong>點擊右上角「摺疊獎項清單」可隱藏左側欄並自動放大舞台字體；總覽跑馬燈將滑鼠移入或點擊「暫停」即可手動上下滾動檢視。</li>
+          </ul>
+        </div>
+
+        <!-- 注意事項 -->
+        <div class="rounded-xl border border-fuchsia-500/25 bg-fuchsia-500/5 p-4 space-y-2.5">
+          <div class="font-tech text-xs text-fuchsia-300 tracking-wider uppercase">02 // 重要注意事項</div>
+          <ul class="text-sm text-slate-300 space-y-2 leading-relaxed list-disc pl-5">
+            <li><strong class="text-white">無人認領與重抽：</strong>點擊得獎卡片上的「無人認領 / 重抽」後，該員將標記為棄權（不再回到抽獎池）並立即補抽 1 位。</li>
+            <li><strong class="text-white">本機資料儲存：</strong>名單與中獎紀錄皆儲存於目前瀏覽器的 <span class="font-tech text-fuchsia-300">localStorage</span>，請勿在活動中途執行「清除瀏覽資料」或切換無痕視窗。</li>
+            <li><strong class="text-white">人數檢查：</strong>進行抽獎前，有效可抽人數（<span class="font-tech text-slate-200">POOL</span>）必須大於或等於欲抽取的總名額。</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- 彈窗底部 -->
+      <div class="px-6 py-4 border-t border-cyan-500/20 bg-[#080c14] flex flex-wrap items-center justify-between gap-3">
+        <label class="inline-flex items-center gap-2 text-xs text-slate-400 hover:text-slate-200 cursor-pointer select-none">
+          <input type="checkbox" id="dontShowNoticeAgain"
+            class="w-4 h-4 rounded border-slate-600 bg-slate-900 text-cyan-400 focus:ring-cyan-400 focus:ring-offset-0 cursor-pointer" />
+          <span>本次瀏覽階段不再自動彈出</span>
+        </label>
+
+        <button onclick="closeNoticeModal()"
+          class="px-5 py-2 rounded-lg bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-black text-sm tracking-wide shadow-[0_0_16px_rgba(34,211,238,0.25)] transition cursor-pointer">
+          了解，進入抽獎舞台
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- 頂部系統列 -->
   <header class="border-b border-cyan-500/20 bg-[#080b12]/90 backdrop-blur px-6 py-3.5 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40">
     <div class="flex items-center gap-3.5">
@@ -163,6 +222,12 @@
     </div>
 
     <div class="flex items-center gap-2.5">
+      <button onclick="openNoticeModal()"
+        class="font-tech text-xs px-3.5 py-2 rounded border border-slate-700 bg-[#0b101a] hover:border-cyan-400/50 text-slate-300 hover:text-cyan-200 transition flex items-center gap-1.5 cursor-pointer">
+        <span class="text-cyan-400">ⓘ</span>
+        <span>系統說明</span>
+      </button>
+
       <button onclick="toggleSummaryMarqueePause()" id="btnMarqueePause"
         class="hidden font-tech text-xs px-3.5 py-2 rounded border border-slate-700 bg-[#0b101a] hover:border-cyan-400/50 text-slate-200 transition flex items-center gap-1.5 cursor-pointer">
         <span id="marqueePauseIcon">❚❚</span>
@@ -293,6 +358,7 @@
 
   <script>
     const STORAGE_KEY = 'lottery_system_v2';
+    const NOTICE_DISMISS_KEY = 'lottery_notice_dismissed_session';
     const DEFAULT_PRIZES = [
       { id: 1, name: '一獎', item: 'iPhone 18 pro', count: 1 },
       { id: 2, name: '二獎', item: '藍牙音響', count: 2 },
@@ -316,6 +382,41 @@
     let marqueeHoverPaused = false;
     let marqueeStepPx = 1;
     let marqueeExactTop = 0;
+
+    /* 系統說明彈窗控制 */
+    function initNoticeModal() {
+      const modal = document.getElementById('systemNoticeModal');
+      if (!modal) return;
+      const dismissed = sessionStorage.getItem(NOTICE_DISMISS_KEY) === '1';
+      if (dismissed) {
+        modal.classList.add('hidden');
+      } else {
+        modal.classList.remove('hidden');
+      }
+    }
+
+    function openNoticeModal() {
+      const modal = document.getElementById('systemNoticeModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeNoticeModal() {
+      const modal = document.getElementById('systemNoticeModal');
+      const checkbox = document.getElementById('dontShowNoticeAgain');
+      if (checkbox && checkbox.checked) {
+        sessionStorage.setItem(NOTICE_DISMISS_KEY, '1');
+      }
+      if (modal) modal.classList.add('hidden');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('systemNoticeModal');
+        if (modal && !modal.classList.contains('hidden')) {
+          closeNoticeModal();
+        }
+      }
+    });
 
     function loadState() {
       try {
@@ -966,6 +1067,7 @@
     loadState();
     applySidebarState();
     renderStage();
+    initNoticeModal();
   </script>
 </body>
 </html>
