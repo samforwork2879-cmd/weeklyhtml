@@ -363,23 +363,23 @@
                 order: 1,
                 dept: "產品課",
                 role: "關卡層級：課主管",
-                status: "active",
-                user: "待您簽核",
+                status: "done",
+                user: "產品課長",
                 time: "2026-11-27 09:25",
               },
               {
                 order: 2,
                 dept: "產品課",
                 role: "關卡層級：部主管",
-                status: "wait",
+                status: "done",
                 user: "產品部主管",
-                time: "",
+                time: "2026-11-27 09:30",
               },
               {
                 order: 3,
                 dept: "物流課",
                 role: "關卡層級：課長",
-                status: "wait",
+                status: "active",
                 user: "物流課長",
                 time: "",
               },
@@ -807,15 +807,13 @@
                 }
 
                 return `
-        <div class="v-step ${lastStep.status}">
+        <div class="v-step active">
           <div class="v-step-dot"></div>
           <div class="v-step-content">
             <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
               <span class="fw-bold small">${lastStep.dept}</span>
               ${statusBadge}
             </div>
-            <div class="text-secondary small">${lastStep.role}</div>
-            <div class="text-dark small fw-semibold mt-1">簽核人：${lastStep.user}</div>
             ${lastStep.time ? `<div class="text-secondary" style="font-size: 0.75rem;">時間：${lastStep.time}</div>` : ""}
           </div>
         </div>
