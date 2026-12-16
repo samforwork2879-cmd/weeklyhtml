@@ -96,7 +96,7 @@
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <!-- 左側：動態獎項設定（支援新增/刪除） -->
       <section class="lg:col-span-6 cyber-panel rounded-xl p-6 flex flex-col">
-        <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
           <div>
             <h2 class="text-lg font-bold text-white" id="prizeSectionTitle">獎項設定 [共 7 項]</h2>
             <p class="text-xs text-slate-400 mt-0.5">可動態新增或減少獎項，並調整名稱、獎品與名額</p>
@@ -111,6 +111,22 @@
               重置中獎
             </button>
           </div>
+        </div>
+
+        <!-- 允許重複抽取開關列 -->
+        <div class="mb-4 px-3.5 py-2.5 rounded-lg bg-[#05070c]/90 border border-slate-800 flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <button type="button" role="switch" aria-checked="false" id="btnToggleRepeat" onclick="toggleAllowRepeat()"
+              class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-slate-700 bg-[#080c14] transition-colors duration-200 focus:outline-none cursor-pointer">
+              <span id="repeatSwitchKnob"
+                class="inline-block h-4 w-4 translate-x-1 rounded-full bg-slate-400 transition-transform duration-200"></span>
+            </button>
+            <label for="btnToggleRepeat" onclick="toggleAllowRepeat()" class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer select-none">
+              <span>允許重複中獎</span>
+              <span id="repeatStatusBadge" class="font-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">OFF</span>
+            </label>
+          </div>
+          <span class="text-[11px] text-slate-400">開啟後已中獎者仍可抽其他獎項</span>
         </div>
 
         <div class="overflow-x-auto flex-1">
@@ -248,8 +264,27 @@
       prizes: JSON.parse(JSON.stringify(DEFAULT_PRIZES)),
       participants: [],
       currentPrizeId: 1,
-      drawMode: 'single'
+      drawMode: 'single',
+      allowRepeat: false
     };
+
+    function normalizeParticipant(p) {
+      let wonIds = [];
+      if (Array.isArray(p.wonPrizeIds)) {
+        wonIds = [...p.wonPrizeIds];
+      } else if (p.wonPrizeId !== null && p.wonPrizeId !== undefined) {
+        wonIds = [p.wonPrizeId];
+      }
+      return {
+        ...p,
+        wonPrizeIds: wonIds,
+        wonPrizeId: wonIds.length > 0 ? wonIds[wonIds.length - 1] : null
+      };
+    }
+
+    function getWinnersForPrize(prizeId) {
+      return state.participants.filter(p => p.wonPrizeIds.includes(prizeId));
+    }
 
     function loadState() {
       try {
@@ -260,9 +295,12 @@
           state.prizes = Array.isArray(parsed.prizes) && parsed.prizes.length > 0
             ? parsed.prizes
             : JSON.parse(JSON.stringify(DEFAULT_PRIZES));
-          state.participants = Array.isArray(parsed.participants) ? parsed.participants : [];
+          state.participants = Array.isArray(parsed.participants)
+            ? parsed.participants.map(normalizeParticipant)
+            : [];
           state.currentPrizeId = parsed.currentPrizeId || state.prizes[0].id;
           state.drawMode = parsed.drawMode || 'single';
+          state.allowRepeat = Boolean(parsed.allowRepeat);
         }
       } catch (e) {
         console.error(e);
@@ -273,14 +311,48 @@
       if (!state.prizes.some(p => p.id === state.currentPrizeId) && state.prizes.length > 0) {
         state.currentPrizeId = state.prizes[0].id;
       }
+      const existing = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+      const syncedParticipants = state.participants.map(p => ({
+        ...p,
+        wonPrizeId: p.wonPrizeIds.length > 0 ? p.wonPrizeIds[p.wonPrizeIds.length - 1] : null
+      }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        ...existing,
         adminPassword: state.adminPassword,
         prizes: state.prizes,
-        participants: state.participants,
+        participants: syncedParticipants,
         currentPrizeId: state.currentPrizeId,
-        drawMode: state.drawMode
+        drawMode: state.drawMode,
+        allowRepeat: state.allowRepeat
       }));
       updateStats();
+    }
+
+    function toggleAllowRepeat() {
+      state.allowRepeat = !state.allowRepeat;
+      saveState();
+      applyRepeatSwitchUI();
+      renderParticipants();
+    }
+
+    function applyRepeatSwitchUI() {
+      const btn = document.getElementById('btnToggleRepeat');
+      const knob = document.getElementById('repeatSwitchKnob');
+      const badge = document.getElementById('repeatStatusBadge');
+      if (!btn || !knob || !badge) return;
+
+      btn.setAttribute('aria-checked', String(state.allowRepeat));
+      if (state.allowRepeat) {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-fuchsia-400/70 bg-fuchsia-500/25 shadow-[0_0_12px_rgba(232,121,249,0.25)] transition-colors duration-200 focus:outline-none cursor-pointer';
+        knob.className = 'inline-block h-4 w-4 translate-x-6 rounded-full bg-fuchsia-300 shadow-[0_0_8px_rgba(232,121,249,0.9)] transition-transform duration-200';
+        badge.textContent = 'ON';
+        badge.className = 'font-tech text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40';
+      } else {
+        btn.className = 'relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border border-slate-700 bg-[#080c14] transition-colors duration-200 focus:outline-none cursor-pointer';
+        knob.className = 'inline-block h-4 w-4 translate-x-1 rounded-full bg-slate-400 transition-transform duration-200';
+        badge.textContent = 'OFF';
+        badge.className = 'font-tech text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700';
+      }
     }
 
     window.addEventListener('storage', (e) => {
@@ -323,7 +395,7 @@
 
     function getTotalRemainingSlots() {
       return state.prizes.reduce((sum, prize) => {
-        const won = state.participants.filter(p => p.wonPrizeId === prize.id).length;
+        const won = getWinnersForPrize(prize.id).length;
         return sum + Math.max(0, (parseInt(prize.count, 10) || 1) - won);
       }, 0);
     }
@@ -332,11 +404,19 @@
       return state.prizes.length > 0 && getTotalRemainingSlots() === 0;
     }
 
+    function getEligibleCount() {
+      return state.participants.filter(p => {
+        if (p.forfeited) return false;
+        if (!state.allowRepeat && p.wonPrizeIds.length > 0) return false;
+        return true;
+      }).length;
+    }
+
     function updateStats() {
-      const pool = state.participants.filter(p => p.wonPrizeId === null && !p.forfeited).length;
-      const won = state.participants.filter(p => p.wonPrizeId !== null).length;
+      const pool = getEligibleCount();
+      const wonSlots = state.participants.reduce((sum, p) => sum + p.wonPrizeIds.length, 0);
       document.getElementById('adminStats').textContent =
-        `POOL: ${pool} | WON: ${won} | TOTAL: ${state.participants.length}`;
+        `POOL: ${pool} | WON: ${wonSlots} | TOTAL: ${state.participants.length} | REPEAT: ${state.allowRepeat ? 'ON' : 'OFF'}`;
       document.getElementById('totalBadge').textContent = `${state.participants.length} 人`;
       document.getElementById('prizeSectionTitle').textContent = `獎項設定 [共 ${state.prizes.length} 項]`;
 
@@ -361,6 +441,7 @@
     }
 
     function renderAll() {
+      applyRepeatSwitchUI();
       updateStats();
       renderPrizes();
       renderParticipants();
@@ -372,7 +453,7 @@
       const canDelete = state.prizes.length > 1;
 
       state.prizes.forEach((pr, idx) => {
-        const won = state.participants.filter(p => p.wonPrizeId === pr.id).length;
+        const won = getWinnersForPrize(pr.id).length;
         const targetCount = parseInt(pr.count, 10) || 1;
         const tr = document.createElement('tr');
         tr.innerHTML = `
@@ -420,14 +501,14 @@
         return;
       }
       const pr = state.prizes.find(p => p.id === prizeId);
-      const hasWinners = state.participants.some(p => p.wonPrizeId === prizeId);
+      const hasWinners = getWinnersForPrize(prizeId).length > 0;
       const msg = hasWinners
-        ? `「${pr?.name || ''}」已有中獎紀錄，刪除後這些人員的中獎狀態將恢復為可抽獎。確定刪除？`
+        ? `「${pr?.name || ''}」已有中獎紀錄，刪除後將移除此獎項的中獎紀錄。確定刪除？`
         : `確定刪除獎項「${pr?.name || ''}」？`;
       if (!confirm(msg)) return;
 
       state.participants.forEach(p => {
-        if (p.wonPrizeId === prizeId) p.wonPrizeId = null;
+        p.wonPrizeIds = p.wonPrizeIds.filter(id => id !== prizeId);
       });
       state.prizes = state.prizes.filter(p => p.id !== prizeId);
       if (state.currentPrizeId === prizeId) {
@@ -453,7 +534,7 @@
 
       const rows = [['獎項名稱', '獎品內容', '得獎者姓名', '電子信箱', '電話號碼']];
       state.prizes.forEach(pr => {
-        const winners = state.participants.filter(p => p.wonPrizeId === pr.id);
+        const winners = getWinnersForPrize(pr.id);
         winners.forEach(w => {
           rows.push([pr.name, pr.item, w.name, w.email, w.phone]);
         });
@@ -528,7 +609,7 @@
 
       state.participants.unshift({
         id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name, email, phone, wonPrizeId: null, forfeited: false
+        name, email, phone, wonPrizeIds: [], wonPrizeId: null, forfeited: false
       });
       saveState();
       renderAll();
@@ -558,7 +639,7 @@
             if (findDup(name, email, phone)) { dups++; return; }
             state.participants.push({
               id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-              name, email, phone, wonPrizeId: null, forfeited: false
+              name, email, phone, wonPrizeIds: [], wonPrizeId: null, forfeited: false
             });
             added++;
           });
@@ -606,9 +687,12 @@
 
       list.forEach((p, idx) => {
         let badge = `<span class="font-tech text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">READY</span>`;
-        if (p.wonPrizeId !== null) {
-          const pr = state.prizes.find(x => x.id === p.wonPrizeId);
-          badge = `<span class="text-xs px-2 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-bold">已中：${escapeHtml(pr ? pr.name : '')}</span>`;
+        if (p.wonPrizeIds.length > 0) {
+          const prizeNames = p.wonPrizeIds
+            .map(id => state.prizes.find(x => x.id === id)?.name)
+            .filter(Boolean);
+          const label = prizeNames.length > 0 ? prizeNames.join('、') : '已中獎';
+          badge = `<span class="text-xs px-2 py-0.5 rounded bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-500/30 font-bold">已中：${escapeHtml(label)}</span>`;
         } else if (p.forfeited) {
           badge = `<span class="text-xs px-2 py-0.5 rounded bg-rose-500/15 text-rose-300">棄權</span>`;
         }
@@ -644,7 +728,11 @@
 
     function resetWinners() {
       if (!confirm('確定重置所有中獎與棄權狀態？')) return;
-      state.participants.forEach(p => { p.wonPrizeId = null; p.forfeited = false; });
+      state.participants.forEach(p => {
+        p.wonPrizeIds = [];
+        p.wonPrizeId = null;
+        p.forfeited = false;
+      });
       saveState();
       renderAll();
     }
@@ -677,7 +765,7 @@
         if (!findDup(name, email, phone)) {
           state.participants.push({
             id: 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-            name, email, phone, wonPrizeId: null, forfeited: false
+            name, email, phone, wonPrizeIds: [], wonPrizeId: null, forfeited: false
           });
           added++;
         }
@@ -699,6 +787,7 @@
       document.getElementById('authGate').classList.add('hidden');
       renderAll();
     } else {
+      applyRepeatSwitchUI();
       updateStats();
     }
   </script>
