@@ -403,6 +403,15 @@
     let marqueeStepPx = 1;
     let marqueeExactTop = 0;
 
+    /* 格式化手機末三碼為 xxxx-xxx-123 */
+    function formatMaskedPhone(phone) {
+      const digits = String(phone || '').replace(/\D/g, '');
+      if (digits.length >= 3) {
+        return `xxxx-xxx-${digits.slice(-3)}`;
+      }
+      return 'xxxx-xxx-***';
+    }
+
     /* 系統說明彈窗控制 */
     function initNoticeModal() {
       const modal = document.getElementById('systemNoticeModal');
@@ -672,9 +681,7 @@
     function getEligible(excludePrizeId = null) {
       return state.participants.filter(p => {
         if (p.forfeited) return false;
-        // 避免同一個獎項內重複抽出同一人
         if (excludePrizeId !== null && p.wonPrizeIds.includes(excludePrizeId)) return false;
-        // 若未開啟允許重複中獎，排除已得過任何獎項的人
         if (!state.allowRepeat && p.wonPrizeIds.length > 0) return false;
         return true;
       });
@@ -846,6 +853,7 @@
       }`;
 
       if (isFullWidthRow) {
+        const maskedPhone = escapeHtml(formatMaskedPhone(w.phone));
         card.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
             <span class="font-tech text-xs px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30 shrink-0">
@@ -853,10 +861,10 @@
             </span>
             <span class="text-xl lg:text-2xl font-black text-white truncate">${escapeHtml(w.name)}</span>
             ${winCountBadge}
-            <span class="font-tech text-sm lg:text-base text-cyan-300/90 truncate hidden md:inline">${escapeHtml(w.email)}</span>
+            <span class="font-tech text-sm lg:text-base text-cyan-300/90 truncate hidden md:inline">${maskedPhone}</span>
           </div>
           <div class="flex items-center justify-between sm:justify-end gap-3">
-            <span class="font-tech text-xs text-cyan-300/80 truncate md:hidden">${escapeHtml(w.email)}</span>
+            <span class="font-tech text-xs text-cyan-300/80 truncate md:hidden">${maskedPhone}</span>
             <button onclick="forfeitAndRedraw('${w.id}', ${prizeId})"
               class="font-tech text-xs px-2.5 py-1 rounded border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500 text-rose-300 hover:text-white transition cursor-pointer shrink-0">
               無人認領 / 重抽
@@ -1032,7 +1040,6 @@
           }
           rollingPool = pool;
         } else {
-          // 允許重複時，檢查每個獎項是否都有足夠未中過該獎項的候選人
           for (const prize of state.prizes) {
             const wonCount = getWinnersForPrize(prize.id).length;
             const rem = Math.max(0, (parseInt(prize.count, 10) || 1) - wonCount);
@@ -1134,7 +1141,6 @@
           }
         }
       } else {
-        // 允許重複中獎：每個獎項獨立洗牌抽樣，確保單一獎項內不重複、跨獎項可重複
         for (const prize of state.prizes) {
           const wonCount = getWinnersForPrize(prize.id).length;
           const rem = Math.max(0, (parseInt(prize.count, 10) || 1) - wonCount);
