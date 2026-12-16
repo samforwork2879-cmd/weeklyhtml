@@ -380,9 +380,9 @@
     const NOTICE_DISMISS_KEY = 'lottery_notice_dismissed_session';
     const DEFAULT_PRIZES = [
       { id: 1, name: '一獎', item: 'iPhone 18 pro', count: 1 },
-      { id: 2, name: '二獎', item: '藍牙音響', count: 2 },
+      { id: 2, name: '二獎', item: '迷你相機', count: 2 },
       { id: 3, name: '三獎', item: '行動電源', count: 2 },
-      { id: 4, name: '四獎', item: '迷你相機', count: 2 }
+      { id: 4, name: '四獎', item: '藍牙音響', count: 2 }
     ];
 
     let state = {
@@ -407,9 +407,9 @@
     function formatMaskedPhone(phone) {
       const digits = String(phone || '').replace(/\D/g, '');
       if (digits.length >= 3) {
-        return `xxxx-xxx-${digits.slice(-3)}`;
+        return `09xx-xxx-${digits.slice(-3)}`;
       }
-      return 'xxxx-xxx-***';
+      return '09xx-xxx-***';
     }
 
     /* 系統說明彈窗控制 */
@@ -843,6 +843,7 @@
       const winCountBadge = w.wonPrizeIds.length > 1
         ? `<span class="font-tech text-[10px] px-1.5 py-0.5 rounded bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/40 shrink-0">累計 ${w.wonPrizeIds.length} 獎</span>`
         : '';
+      const maskedPhone = escapeHtml(formatMaskedPhone(w.phone));
 
       card.className = `animate-winner cyber-panel border-cyan-400/45 rounded-xl ${
         isFullWidthRow
@@ -853,7 +854,6 @@
       }`;
 
       if (isFullWidthRow) {
-        const maskedPhone = escapeHtml(formatMaskedPhone(w.phone));
         card.innerHTML = `
           <div class="flex items-center gap-3 min-w-0">
             <span class="font-tech text-xs px-2 py-0.5 rounded bg-cyan-400/15 text-cyan-300 border border-cyan-400/30 shrink-0">
@@ -889,7 +889,7 @@
             </button>
           </div>
           <div class="winner-card-name font-black text-white truncate transition-all">${escapeHtml(w.name)}</div>
-          <div class="winner-card-email font-tech text-cyan-300/90 mt-2 truncate transition-all">${escapeHtml(w.email)}</div>
+          <div class="winner-card-email font-tech text-cyan-300/90 mt-2 truncate transition-all">${maskedPhone}</div>
         </div>
       `;
       return card;
@@ -1097,7 +1097,7 @@
       const interval = setInterval(() => {
         const pick = rollingPool[Math.floor(Math.random() * rollingPool.length)];
         nameEl.textContent = pick.name;
-        emailEl.textContent = pick.email;
+        emailEl.textContent = formatMaskedPhone(pick.phone);
         if (Date.now() - start >= duration) {
           clearInterval(interval);
           if (isDrawAllPrizes) {
