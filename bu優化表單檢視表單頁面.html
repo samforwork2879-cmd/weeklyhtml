@@ -1,0 +1,1329 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>檢視庫存異動訂單 (Master-Detail 檢視與簽核工作台)</title>
+    <!-- Bootstrap 5 CSS & Bootstrap Icons -->
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+      rel="stylesheet"
+    />
+    <link
+      href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --sidebar-width: 340px;
+        --right-panel-width: 320px;
+        --header-height: 54px;
+      }
+
+      body {
+        background-color: #f4f6f9;
+        font-family:
+          "Microsoft JhengHei",
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        overflow: hidden;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+      }
+
+      /* Top Navbar */
+      .top-navbar {
+        height: var(--header-height);
+        background: #1e293b;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 1rem;
+        border-bottom: 1px solid #334155;
+        flex-shrink: 0;
+      }
+
+      /* Main Workspace Layout */
+      .workspace-container {
+        display: flex;
+        flex: 1;
+        height: calc(100vh - var(--header-height));
+        overflow: hidden;
+      }
+
+      /* Left Panel: 主單單頭 + 主單明細列表 */
+      .left-panel {
+        width: var(--sidebar-width);
+        min-width: 240px;
+        max-width: 550px;
+        background: #ffffff;
+        border-right: 1px solid #dee2e6;
+        display: flex;
+        flex-direction: column;
+        transition:
+          width 0.2s ease,
+          min-width 0.2s ease;
+        flex-shrink: 0;
+      }
+      .left-panel.collapsed {
+        width: 44px !important;
+        min-width: 44px !important;
+        overflow: hidden;
+      }
+
+      /* Resizer Handle */
+      .resizer {
+        width: 5px;
+        cursor: col-resize;
+        background: transparent;
+        transition: background 0.2s;
+        z-index: 10;
+        flex-shrink: 0;
+      }
+      .resizer:hover,
+      .resizer.resizing {
+        background: #0d6efd;
+      }
+
+      /* Center Panel: 子單唯讀檢視區 */
+      .center-panel {
+        flex: 1;
+        min-width: 420px;
+        background: #f8fafc;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      /* Right Panel: 簽核關卡進度與操作 */
+      .right-panel {
+        width: var(--right-panel-width);
+        min-width: 240px;
+        max-width: 480px;
+        background: #ffffff;
+        border-left: 1px solid #dee2e6;
+        display: flex;
+        flex-direction: column;
+        transition:
+          width 0.2s ease,
+          min-width 0.2s ease;
+        flex-shrink: 0;
+      }
+      .right-panel.collapsed {
+        width: 44px !important;
+        min-width: 44px !important;
+        overflow: hidden;
+      }
+
+      /* Collapsed Vertical Tab */
+      .vertical-label {
+        writing-mode: vertical-rl;
+        text-orientation: mixed;
+        letter-spacing: 2px;
+        font-weight: 600;
+        color: #475569;
+        cursor: pointer;
+        padding: 1rem 0;
+        display: none;
+        align-items: center;
+        justify-content: center;
+        height: 100%;
+        width: 100%;
+      }
+      .collapsed .panel-content {
+        display: none !important;
+      }
+      .collapsed .vertical-label {
+        display: flex;
+      }
+
+      /* Sub-order Card in Left Panel */
+      .suborder-item {
+        border: 1px solid #e2e8f0;
+        border-left-width: 4px;
+        border-radius: 6px;
+        padding: 0.65rem 0.75rem;
+        margin-bottom: 0.5rem;
+        cursor: pointer;
+        background: #fff;
+        transition: all 0.15s;
+      }
+      .suborder-item:hover {
+        background: #f1f5f9;
+      }
+      .suborder-item.active {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        box-shadow: 0 2px 4px rgba(13, 110, 253, 0.08);
+      }
+      .suborder-item.type-SC {
+        border-left-color: #0d6efd;
+      }
+      .suborder-item.type-TR {
+        border-left-color: #198754;
+      }
+      .suborder-item.type-RP {
+        border-left-color: #fd7e14;
+      }
+      .badge-orange {
+        background-color: #fd7e14;
+        color: #ffffff;
+      }
+
+      /* Read-only Field Display */
+      .info-label {
+        font-size: 0.75rem;
+        color: #64748b;
+        margin-bottom: 2px;
+      }
+      .info-value {
+        font-size: 0.875rem;
+        color: #0f172a;
+        font-weight: 500;
+        background-color: #f8fafc;
+        border: 1px solid #e2e8f0;
+        border-radius: 4px;
+        padding: 0.3rem 0.55rem;
+        min-height: 31px;
+        display: flex;
+        align-items: center;
+      }
+      .info-value.mono {
+        font-family: monospace;
+      }
+
+      /* Table Tweaks */
+      .table-view th {
+        font-size: 0.78rem;
+        font-weight: 600;
+        background-color: #f1f5f9;
+        color: #334155;
+        white-space: nowrap;
+        vertical-align: middle;
+      }
+      .table-view td {
+        font-size: 0.83rem;
+        vertical-align: middle;
+        padding: 0.45rem 0.5rem;
+      }
+
+      .section-card {
+        background: #fff;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+      }
+      .scroll-area {
+        overflow-y: auto;
+        flex: 1;
+      }
+
+      /* Approval Timeline */
+      .timeline-step {
+        position: relative;
+        padding-left: 1.75rem;
+        padding-bottom: 1rem;
+        border-left: 2px solid #e2e8f0;
+        margin-left: 0.5rem;
+      }
+      .timeline-step:last-child {
+        border-left-color: transparent;
+        padding-bottom: 0;
+      }
+      .timeline-dot {
+        position: absolute;
+        left: -0.58rem;
+        top: 0.1rem;
+        width: 1rem;
+        height: 1rem;
+        border-radius: 50%;
+        background: #cbd5e1;
+        border: 2px solid #fff;
+        box-shadow: 0 0 0 1px #cbd5e1;
+      }
+      .timeline-step.approved {
+        border-left-color: #198754;
+      }
+      .timeline-step.approved .timeline-dot {
+        background: #198754;
+        box-shadow: 0 0 0 1px #198754;
+      }
+      .timeline-step.pending .timeline-dot {
+        background: #0d6efd;
+        box-shadow: 0 0 0 2px #93c5fd;
+      }
+      .timeline-step.rejected .timeline-dot {
+        background: #dc3545;
+        box-shadow: 0 0 0 1px #dc3545;
+      }
+
+      /* Print optimization */
+      @media print {
+        body {
+          overflow: visible;
+          height: auto;
+        }
+        .top-navbar,
+        .left-panel,
+        .right-panel,
+        .resizer {
+          display: none !important;
+        }
+        .workspace-container,
+        .center-panel,
+        .scroll-area {
+          overflow: visible;
+          height: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Top Navigation Bar -->
+    <header class="top-navbar">
+      <div class="d-flex align-items-center gap-3">
+        <div class="d-flex align-items-center gap-2">
+          <i class="bi bi-file-earmark-check fs-5 text-info"></i>
+          <span class="fw-bold tracking-wide">檢視庫存異動訂單</span>
+        </div>
+        <span class="badge bg-secondary font-monospace" id="navMasterId"
+          >主單ID: Main20261215001</span
+        >
+        <span class="badge bg-primary" id="navMasterStatus">簽核進行中</span>
+      </div>
+
+      <div class="d-flex align-items-center gap-2">
+        <!-- Layout Quick Toggle Buttons -->
+        <div
+          class="btn-group btn-group-sm me-2"
+          role="group"
+          title="快速版面控制"
+        >
+          <button
+            type="button"
+            class="btn btn-outline-light"
+            onclick="togglePanel('left')"
+          >
+            <i class="bi bi-layout-sidebar"></i> 主單欄
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-light"
+            onclick="focusCenterMode()"
+          >
+            <i class="bi bi-arrows-fullscreen"></i> 專注檢視
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-light"
+            onclick="togglePanel('right')"
+          >
+            <i class="bi bi-layout-sidebar-reverse"></i> 簽核進度
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-sm btn-outline-light"
+          onclick="window.print()"
+        >
+          <i class="bi bi-printer"></i> 列印單據
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Three-Column Resizable Workspace -->
+    <div class="workspace-container" id="workspace">
+      <!-- ==================== LEFT PANEL: 主單標頭 + 主單明細列表 ==================== -->
+      <aside class="left-panel" id="leftPanel">
+        <div
+          class="vertical-label"
+          onclick="togglePanel('left')"
+          title="點擊展開主單與明細清單"
+        >
+          <i class="bi bi-chevron-double-right mb-2"></i> 主單標頭與子單清單
+        </div>
+
+        <div class="panel-content d-flex flex-column h-100">
+          <div
+            class="p-2 px-3 bg-light border-bottom d-flex justify-content-between align-items-center"
+          >
+            <span class="fw-bold text-dark small"
+              ><i class="bi bi-file-earmark-text me-1 text-primary"></i>主單標頭
+              </span
+            >
+            <button
+              class="btn btn-sm btn-link text-secondary p-0"
+              onclick="togglePanel('left')"
+              title="摺疊左側欄"
+            >
+              <i class="bi bi-chevron-bar-left fs-6"></i>
+            </button>
+          </div>
+
+          <!-- Master Header Read-only Info -->
+          <div class="p-3 border-bottom bg-white">
+            <div class="row g-2" id="masterHeaderBox">
+              <!-- Rendered by JS -->
+            </div>
+          </div>
+
+          <!-- Master Detail Sub-orders Header -->
+          <div
+            class="p-2 px-3 bg-light border-bottom d-flex justify-content-between align-items-center"
+          >
+            <span class="fw-bold text-dark small">
+              <i class="bi bi-diagram-3 me-1 text-primary"></i>主單明細 /
+              子單列表
+              <span
+                class="badge bg-primary rounded-pill ms-1"
+                id="subOrderCount"
+                >0</span
+              >
+            </span>
+            <span class="small text-muted">點擊切換檢視</span>
+          </div>
+
+          <!-- Sub-orders List -->
+          <div class="scroll-area p-2" id="subOrderListContainer">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+      </aside>
+
+      <!-- Left Resizer -->
+      <div class="resizer" id="leftResizer" title="拖曳調整左側寬度"></div>
+
+      <!-- ==================== CENTER PANEL: 當前子單唯讀檢視區 ==================== -->
+      <main class="center-panel" id="centerPanel">
+        <div
+          class="p-2 px-3 bg-white border-bottom d-flex justify-content-between align-items-center"
+        >
+          <div class="d-flex align-items-center gap-2" id="centerHeaderTitle">
+            <span class="fw-bold text-secondary">請從左側選擇一張作業子單</span>
+          </div>
+          <div id="centerHeaderActions"></div>
+        </div>
+
+        <div class="scroll-area p-3" id="centerViewContainer">
+          <!-- Dynamic Sub-order Read-only View Rendered Here -->
+        </div>
+      </main>
+
+      <!-- Right Resizer -->
+      <div class="resizer" id="rightResizer" title="拖曳調整右側寬度"></div>
+
+      <!-- ==================== RIGHT PANEL: 簽核關卡進度與單據摘要 ==================== -->
+      <aside class="right-panel" id="rightPanel">
+        <div
+          class="vertical-label"
+          onclick="togglePanel('right')"
+          title="點擊展開簽核關卡進度"
+        >
+          <i class="bi bi-chevron-double-left mb-2"></i> 簽核進度與異動摘要
+        </div>
+
+        <div class="panel-content d-flex flex-column h-100">
+          <div
+            class="p-2 px-3 bg-light border-bottom d-flex justify-content-between align-items-center"
+          >
+            <button
+              class="btn btn-sm btn-link text-secondary p-0"
+              onclick="togglePanel('right')"
+              title="摺疊右側欄"
+            >
+              <i class="bi bi-chevron-bar-right fs-6"></i>
+            </button>
+            <span class="fw-bold text-dark small"
+              ><i class="bi bi-shield-check me-1 text-success"></i
+              >簽核進度與摘要</span
+            >
+          </div>
+
+          <div class="scroll-area p-3">
+            <!-- Approval Route Timeline -->
+            <div class="mb-4">
+              <h6 class="small fw-bold text-uppercase text-muted mb-3">
+                <i class="bi bi-diagram-2 me-1"></i>當前子單簽核進度
+              </h6>
+              <div
+                id="approvalFlowContainer"
+                class="border rounded p-3 bg-light small"
+              >
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+
+            <div class="mb-4">
+              <h6 class="small fw-bold text-uppercase text-muted mb-3">
+                <i class="bi bi-diagram-2 me-1"></i>當前執行關卡進度
+              </h6>
+              <div
+                id="logisticsFlowContainer"
+                class="border rounded p-3 bg-light small"
+              >
+                <!-- Rendered by JS -->
+              </div>
+            </div>
+
+            <!-- Interactive Mock Approval Action Box -->
+            <div class="mb-4" id="approvalActionBox">
+              <h6 class="small fw-bold text-uppercase text-muted mb-2">
+                <i class="bi bi-pen me-1"></i>簽核操作
+              </h6>
+              <div class="card border-primary border-opacity-25 bg-white">
+                <div class="card-body p-2">
+                  <textarea
+                    class="form-control form-control-sm mb-2"
+                    id="approvalComment"
+                    rows="2"
+                    placeholder="輸入簽核意見（退回時必填）..."
+                  ></textarea>
+                  <div
+                    class="d-grid gap-2"
+                    style="grid-template-columns: 1fr 1fr"
+                  >
+                    <button
+                      class="btn btn-sm btn-success"
+                      onclick="handleApprove('approve')"
+                    >
+                      <i class="bi bi-check-lg me-1"></i>核准通過
+                    </button>
+                    <button
+                      class="btn btn-sm btn-outline-danger"
+                      onclick="handleApprove('reject')"
+                    >
+                      <i class="bi bi-x-lg me-1"></i>退回修改
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Master Order Summary -->
+            <div>
+              <h6 class="small fw-bold text-uppercase text-muted mb-2">
+                <i class="bi bi-list-check me-1"></i>本張主單彙總統計
+              </h6>
+              <div class="card border-0 bg-light">
+                <div class="card-body p-2 small" id="masterSummaryBox">
+                  <!-- Dynamic summary -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bootstrap 5 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+      // ==================== 1. 模擬後端回傳的完整主單與子單資料 ====================
+      const MOCK_DATA = {
+        master: {
+          id: "Main20261215001",
+          creator: "測試員一",
+          ordNo: "SO-20269981",
+          status: 1, // 1:簽核進行中, 2:全部核准, 3:部分退回
+          createTime: "2026-12-15 10:49",
+        },
+        subOrders: [
+          {
+            id: "RP20261215001",
+            type: "RP",
+            formTypeCode: 3,
+            creator: "測試員一",
+            createTime: "2026-12-15 10:49",
+            statusText: "簽核中 (關卡 2/3)",
+            statusBadge: "bg-primary",
+            planStartDate: "2026-12-16",
+            planEndDate: "2026-12-17",
+            workDays: 2,
+            remark: "配合年末促銷活動，將500張裝舊包裝改包為1000張裝新促銷包",
+            rawMaterials: [
+              {
+                seq: 1,
+                code: "SKU003",
+                name: "商品三",
+                spec: "500張/包",
+                batch: "20261201",
+                location: "Q000",
+                status: "A01",
+                qty: 10,
+                remark: "由03倉領出",
+              },
+              {
+                seq: 2,
+                code: "SKU004",
+                name: "商品四",
+                spec: "500張/包",
+                batch: "20261201",
+                location: "Q001",
+                status: "A01",
+                qty: 6,
+                remark: "補充包材",
+              },
+            ],
+            finishedGoods: [
+              {
+                seq: 1,
+                code: "SKU010",
+                name: "商品十 (促銷新裝)",
+                spec: "1000張/包",
+                batch: "20261215",
+                location: "A102",
+                status: "A92",
+                qty: 8,
+                remark: "預計入庫A102儲位",
+              },
+            ],
+            approvals: [
+              {
+                seq: 1,
+                dept: "產品課",
+                role: "課主管",
+                action: "簽核",
+                approver: "王小明",
+                status: "approved",
+                time: "2026-12-15 11:20",
+                comment: "同意改包作業",
+              },
+              {
+                seq: 2,
+                dept: "產品課",
+                role: "部主管",
+                action: "簽核",
+                approver: "陳大華",
+                status: "pending",
+                time: "",
+                comment: "",
+              },
+              {
+                seq: 3,
+                dept: "企劃課",
+                role: "部長/部主管",
+                action: "簽核",
+                approver: "林志明",
+                status: "waiting",
+                time: "",
+                comment: "",
+              },
+            ],
+          },
+          {
+            id: "SC20261215001",
+            type: "SC",
+            formTypeCode: 1,
+            creator: "測試員一",
+            createTime: "2026-12-15 10:51",
+            statusText: "已通知 (結案)",
+            statusBadge: "bg-success",
+            auditStatusText: "1:已通知",
+            execStatusText: "1:已執行",
+            remark: "巡檢發現部分外箱輕微受潮，轉為待檢/凍結狀況別",
+            details: [
+              {
+                seq: 1,
+                sourceWarehouse: "03",
+                productCode: "SKU001",
+                productName: "商品一",
+                batch: "20260920",
+                location: "Q000",
+                qty: 30,
+                beforeStatus: "A01",
+                afterStatus: "F95",
+                remark: "外箱微濕待確認",
+              },
+              {
+                seq: 2,
+                sourceWarehouse: "03",
+                productCode: "SKU002",
+                productName: "商品二",
+                batch: "20261015",
+                location: "Q000",
+                qty: 5,
+                beforeStatus: "A01",
+                afterStatus: "A96",
+                remark: "效期偏短隔離",
+              },
+            ],
+            approvals: [
+              {
+                seq: 1,
+                dept: "物流課",
+                role: "課長",
+                action: "通知",
+                approver: "張美玲",
+                status: "approved",
+                time: "2026-12-15 11:05",
+                comment: "已確認並完成庫存凍結",
+              },
+            ],
+          },
+          {
+            id: "TR20261215001",
+            type: "TR",
+            formTypeCode: 2,
+            creator: "測試員一",
+            createTime: "2026-12-15 10:55",
+            statusText: "簽核中 (關卡 1/2)",
+            statusBadge: "bg-primary",
+            remark: "因應南部門市年底補貨需求，由03倉調撥至88倉",
+            details: [
+              {
+                seq: 1,
+                fromWarehouse: "03",
+                toWarehouse: "88",
+                productCode: "SKU002",
+                productName: "商品二",
+                batch: "20261101",
+                location: "Q000",
+                qty: 50,
+                expectedArrivalDate: "2026-12-18",
+                afterStatus: "A01",
+                transferOrderNo: "TR-EXT-7742",
+                remark: "急件優先派車",
+              },
+            ],
+            approvals: [
+              {
+                seq: 1,
+                dept: "產品/供應鍊課",
+                role: "課主管",
+                action: "簽核",
+                approver: "李建國",
+                status: "pending",
+                time: "",
+                comment: "",
+              },
+              {
+                seq: 2,
+                dept: "產品課/營運管理處",
+                role: "部長/部主管",
+                action: "簽核",
+                approver: "陳大華",
+                status: "waiting",
+                time: "",
+                comment: "",
+              },
+            ],
+          },
+        ],
+      };
+
+      let state = {
+        activeSubId: MOCK_DATA.subOrders[0].id,
+      };
+
+      // ==================== 2. 渲染左側主單單頭與子單清單 ====================
+      function renderLeftPanel() {
+        const m = MOCK_DATA.master;
+        document.getElementById("masterHeaderBox").innerHTML = `
+        <div class="col-6">
+          <div class="info-label">主單ID</div>
+          <div class="info-value mono">${m.id}</div>
+        </div>
+        <div class="col-6">
+          <div class="info-label">建立者</div>
+          <div class="info-value">${m.creator}</div>
+        </div>
+        <div class="col-6">
+          <div class="info-label">關聯外部單號 (ord)</div>
+          <div class="info-value mono">${m.ordNo || "-"}</div>
+        </div>
+        <div class="col-6">
+          <div class="info-label">建立時間</div>
+          <div class="info-value small">${m.createTime}</div>
+        </div>
+      `;
+
+        document.getElementById("subOrderCount").textContent =
+          MOCK_DATA.subOrders.length;
+
+        const typeMeta = {
+          SC: { label: "狀況別調整單", badge: "bg-primary" },
+          TR: { label: "庫存移倉單", badge: "bg-success" },
+          RP: { label: "更改包裝單", badge: "bg-warning text-dark" },
+        };
+
+        document.getElementById("subOrderListContainer").innerHTML =
+          MOCK_DATA.subOrders
+            .map((sub, idx) => {
+              const meta = typeMeta[sub.type];
+              const isActive = sub.id === state.activeSubId;
+              const itemCount =
+                sub.type === "RP"
+                  ? `原料 ${sub.rawMaterials.length} / 成品 ${sub.finishedGoods.length}`
+                  : `明細 ${sub.details.length} 筆`;
+
+              return `
+          <div class="suborder-item type-${sub.type} ${isActive ? "active" : ""}" onclick="selectSubOrder('${sub.id}')">
+            <div class="d-flex justify-content-between align-items-center">
+              <div>
+                <span class="badge ${meta.badge} me-1">${sub.type}</span>
+                <span class="fw-bold small font-monospace">${sub.id}</span>
+              </div>
+              <span class="badge ${sub.statusBadge}" style="font-size: 0.68rem;">${sub.statusText}</span>
+            </div>
+            <div class="small text-dark mt-1 fw-medium">${meta.label}</div>
+            <div class="d-flex justify-content-between align-items-center mt-1 text-muted" style="font-size: 0.75rem;">
+              <span>序號 #${idx + 1} · ${itemCount}</span>
+              <span>${sub.createTime.slice(5, 16)}</span>
+            </div>
+          </div>
+        `;
+            })
+            .join("");
+      }
+
+      function selectSubOrder(id) {
+        state.activeSubId = id;
+        renderLeftPanel();
+        renderCenterView();
+        renderRightPanel();
+      }
+
+      // ==================== 3. 渲染中間子單唯讀檢視區 ====================
+      function renderCenterView() {
+        const sub = MOCK_DATA.subOrders.find((s) => s.id === state.activeSubId);
+        const titleEl = document.getElementById("centerHeaderTitle");
+        const actionsEl = document.getElementById("centerHeaderActions");
+        const viewEl = document.getElementById("centerViewContainer");
+
+        if (!sub) return;
+
+        const typeNames = {
+          SC: { title: "商品狀況別調整單 (SC)[M]", color: "primary" },
+          TR: { title: "庫存移倉單 (TR)[Y]", color: "success" },
+          RP: { title: "更改包裝單 (RP)[C]", color: "warning" },
+        };
+        const info = typeNames[sub.type];
+
+        titleEl.innerHTML = `
+        <span class="badge bg-${info.color} ${sub.type === "RP" ? "text-dark" : ""}">${sub.type}</span>
+        <span class="fw-bold text-dark">${info.title}</span>
+        <span class="text-muted font-monospace small">(${sub.id})</span>
+      `;
+
+        actionsEl.innerHTML = `
+        <span class="badge ${sub.statusBadge} px-2 py-1"><i class="bi bi-info-circle me-1"></i>${sub.statusText}</span>
+      `;
+
+        if (sub.type === "SC") {
+          viewEl.innerHTML = renderSCView(sub);
+        } else if (sub.type === "TR") {
+          viewEl.innerHTML = renderTRView(sub);
+        } else if (sub.type === "RP") {
+          viewEl.innerHTML = renderRPView(sub);
+        }
+      }
+
+      // ---------- 3A. SC 唯讀檢視 ----------
+      function renderSCView(sub) {
+        const rowsHtml = sub.details
+          .map(
+            (row) => `
+        <tr>
+          <td class="text-center text-muted fw-bold">${row.seq}</td>
+          <td class="text-center"><span class="badge bg-light text-dark border font-monospace">${row.sourceWarehouse} 倉</span></td>
+          <td><span class="font-monospace text-primary fw-medium">${row.productCode}</span> ${row.productName}</td>
+          <td class="font-monospace">${row.batch}</td>
+          <td class="font-monospace">${row.location}</td>
+          <td class="text-end fw-bold">${row.qty}</td>
+          <td class="text-center">
+            <span class="badge bg-secondary">${row.beforeStatus}</span>
+            <i class="bi bi-arrow-right mx-1 text-primary"></i>
+            <span class="badge bg-primary">${row.afterStatus}</span>
+          </td>
+          <td class="text-muted">${row.remark || "-"}</td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        return `
+        <div class="section-card p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+            <h6 class="fw-bold text-primary mb-0"><i class="bi bi-card-heading me-1"></i>商品狀況別調整單頭 (SC)[M]</h6>
+            <span class="badge bg-light text-dark border">唯讀檢視</span>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-3">
+              <div class="info-label">狀況別單ID</div>
+              <div class="info-value mono">${sub.id}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">簽核 / 執行狀態</div>
+              <div class="info-value">${sub.auditStatusText} / ${sub.execStatusText}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">建立人員</div>
+              <div class="info-value">${sub.creator}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">建立時間</div>
+              <div class="info-value small">${sub.createTime}</div>
+            </div>
+            <div class="col-12">
+              <div class="info-label">單頭備註</div>
+              <div class="info-value">${sub.remark || "無備註"}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card p-3">
+          <h6 class="fw-bold text-dark mb-2"><i class="bi bi-table me-1 text-primary"></i>商品狀況別調整資料 (${sub.details.length} 筆)</h6>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover table-view mb-0">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width:45px;">序號</th>
+                  <th class="text-center" style="width:85px;">來源倉庫</th>
+                  <th>貨品</th>
+                  <th>批號</th>
+                  <th>儲位</th>
+                  <th class="text-end" style="width:80px;">數量</th>
+                  <th class="text-center" style="width:150px;">狀況別異動</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      }
+
+      // ---------- 3B. TR 唯讀檢視 ----------
+      function renderTRView(sub) {
+        const rowsHtml = sub.details
+          .map(
+            (row) => `
+        <tr>
+          <td class="text-center text-muted fw-bold">${row.seq}</td>
+          <td class="text-center">
+            <span class="badge bg-secondary">${row.fromWarehouse} 倉</span>
+            <i class="bi bi-arrow-right mx-1 text-success"></i>
+            <span class="badge bg-success">${row.toWarehouse} 倉</span>
+          </td>
+          <td><span class="font-monospace text-success fw-medium">${row.productCode}</span> ${row.productName}</td>
+          <td class="font-monospace">${row.batch}</td>
+          <td class="font-monospace">${row.location}</td>
+          <td class="text-end fw-bold">${row.qty}</td>
+          <td class="text-center">${row.expectedArrivalDate}</td>
+          <td class="text-center"><span class="badge bg-light text-dark border">${row.afterStatus}</span></td>
+          <td class="font-monospace">${row.transferOrderNo || "-"}</td>
+          <td class="text-muted">${row.remark || "-"}</td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        return `
+        <div class="section-card p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+            <h6 class="fw-bold text-success mb-0"><i class="bi bi-truck me-1"></i>庫存移倉單標頭 (TR)[Y]</h6>
+            <span class="badge bg-light text-dark border">唯讀檢視</span>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-3">
+              <div class="info-label">移倉單ID</div>
+              <div class="info-value mono">${sub.id}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">單據狀態</div>
+              <div class="info-value">${sub.statusText}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">建立人員</div>
+              <div class="info-value">${sub.creator}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">建立時間</div>
+              <div class="info-value small">${sub.createTime}</div>
+            </div>
+            <div class="col-12">
+              <div class="info-label">單頭備註</div>
+              <div class="info-value">${sub.remark || "無備註"}</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section-card p-3">
+          <h6 class="fw-bold text-dark mb-2"><i class="bi bi-table me-1 text-success"></i>庫存移倉資料 (${sub.details.length} 筆)</h6>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover table-view mb-0">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width:45px;">序號</th>
+                  <th class="text-center" style="min-width:140px;">移倉路徑</th>
+                  <th>貨品</th>
+                  <th>批號</th>
+                  <th>儲位</th>
+                  <th class="text-end">數量</th>
+                  <th class="text-center">預計到貨日</th>
+                  <th class="text-center">移倉後狀況別</th>
+                  <th>調撥單號</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      }
+
+      // ---------- 3C. RP 唯讀檢視 ----------
+      function renderRPView(sub) {
+        const rawRowsHtml = sub.rawMaterials
+          .map(
+            (row) => `
+        <tr>
+          <td class="text-center text-muted fw-bold">${row.seq}</td>
+          <td class="font-monospace fw-medium">${row.code}</td>
+          <td>${row.name}</td>
+          <td>${row.spec}</td>
+          <td class="font-monospace">${row.batch}</td>
+          <td class="font-monospace">${row.location}</td>
+          <td class="text-center"><span class="badge bg-light text-dark border">${row.status}</span></td>
+          <td class="text-end fw-bold text-secondary">${row.qty}</td>
+          <td class="text-muted">${row.remark || "-"}</td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        const fgRowsHtml = sub.finishedGoods
+          .map(
+            (row) => `
+        <tr>
+          <td class="text-center text-muted fw-bold">${row.seq}</td>
+          <td class="font-monospace fw-medium text-warning-emphasis">${row.code}</td>
+          <td class="fw-medium">${row.name}</td>
+          <td>${row.spec}</td>
+          <td class="font-monospace">${row.batch}</td>
+          <td class="font-monospace">${row.location}</td>
+          <td class="text-center"><span class="badge bg-warning text-dark">${row.status}</span></td>
+          <td class="text-end fw-bold text-dark">${row.qty}</td>
+          <td class="text-muted">${row.remark || "-"}</td>
+        </tr>
+      `,
+          )
+          .join("");
+
+        return `
+        <div class="section-card p-3 mb-3">
+          <div class="d-flex justify-content-between align-items-center mb-2 pb-1 border-bottom">
+            <h6 class="fw-bold text-dark mb-0"><i class="bi bi-box-seam me-1 text-warning"></i>更改包裝單頭 (RP)[C]</h6>
+            <span class="badge bg-light text-dark border">唯讀檢視</span>
+          </div>
+          <div class="row g-2">
+            <div class="col-md-3">
+              <div class="info-label">改包裝單ID</div>
+              <div class="info-value mono">${sub.id}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">預訂開始日</div>
+              <div class="info-value">${sub.planStartDate}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">預訂完成日</div>
+              <div class="info-value">${sub.planEndDate}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">工作天數</div>
+              <div class="info-value">${sub.workDays} 天</div>
+            </div>
+            <div class="col-md-9">
+              <div class="info-label">單頭備註</div>
+              <div class="info-value">${sub.remark || "無備註"}</div>
+            </div>
+            <div class="col-md-3">
+              <div class="info-label">建立人員</div>
+              <div class="info-value">${sub.creator}</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 原料 -->
+        <div class="section-card p-3 mb-3 border-start border-4 border-secondary">
+          <h6 class="fw-bold text-dark mb-2">
+            <i class="bi bi-box-arrow-up me-1 text-secondary"></i>1. 更改包裝原料資料 (RP)[C] — 投入舊商品
+          </h6>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover table-view mb-0">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width:45px;">序號</th>
+                  <th>編號</th>
+                  <th>名稱</th>
+                  <th>規格</th>
+                  <th>批號</th>
+                  <th>儲位</th>
+                  <th class="text-center">狀況別</th>
+                  <th class="text-end">投入數量</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${rawRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="text-center my-2">
+          <span class="badge rounded-pill bg-warning text-dark px-3 py-1 shadow-sm">
+            <i class="bi bi-arrow-down-circle-fill me-1"></i> 加工轉換為新包裝商品
+          </span>
+        </div>
+
+        <!-- 產出商品 -->
+        <div class="section-card p-3 border-start border-4 border-warning">
+          <h6 class="fw-bold text-dark mb-2">
+            <i class="bi bi-box-arrow-in-down me-1 text-warning"></i>2. 更改包裝商品資料 (RP)[C] — 產出新商品
+          </h6>
+          <div class="table-responsive">
+            <table class="table table-bordered table-hover table-view mb-0">
+              <thead>
+                <tr>
+                  <th class="text-center" style="width:45px;">序號</th>
+                  <th>編號</th>
+                  <th>名稱</th>
+                  <th>規格</th>
+                  <th>批號</th>
+                  <th>儲位</th>
+                  <th class="text-center">狀況別</th>
+                  <th class="text-end">產出數量</th>
+                  <th>備註</th>
+                </tr>
+              </thead>
+              <tbody>${fgRowsHtml}</tbody>
+            </table>
+          </div>
+        </div>
+      `;
+      }
+
+      // ==================== 4. 渲染右側簽核時間軸與摘要 ====================
+      function renderRightPanel() {
+        const sub = MOCK_DATA.subOrders.find((s) => s.id === state.activeSubId);
+        const flowEl = document.getElementById("approvalFlowContainer");
+        const flowLO = document.getElementById("logisticsFlowContainer");
+        const actionBox = document.getElementById("approvalActionBox");
+
+        if (!sub) return;
+
+        const hasPending = sub.approvals.some((a) => a.status === "pending");
+        actionBox.style.display = hasPending ? "block" : "none";
+
+        flowEl.innerHTML = sub.approvals
+          .map((step) => {
+            let badge = "";
+            if (step.status === "approved")
+              badge = '<span class="badge bg-success ms-auto">已核准</span>';
+            else if (step.status === "pending")
+              badge = '<span class="badge bg-primary ms-auto">簽核中</span>';
+            else if (step.status === "rejected")
+              badge = '<span class="badge bg-danger ms-auto">已退回</span>';
+            else
+              badge = '<span class="badge bg-secondary ms-auto">待前關</span>';
+
+            return `
+          <div class="timeline-step ${step.status}">
+            <div class="timeline-dot"></div>
+            <div class="d-flex align-items-center mb-1">
+              <span class="fw-bold text-dark">關卡 ${step.seq} · ${step.dept}</span>
+              ${badge}
+            </div>
+            <div class="text-muted" style="font-size:0.75rem;">
+              ${step.role} (${step.approver}) · ${step.action}
+            </div>
+            ${step.time ? `<div class="text-muted mt-1" style="font-size:0.72rem;"><i class="bi bi-clock me-1"></i>${step.time}</div>` : ""}
+            ${step.comment ? `<div class="mt-1 p-1 px-2 bg-white border rounded text-dark" style="font-size:0.75rem;">「${step.comment}」</div>` : ""}
+          </div>
+        `;
+          })
+          .join("");
+
+        if (sub.type === "TR") {
+          const isAllApproved =
+            sub.approvals.length > 0 &&
+            sub.approvals.every((step) => step.status === "approved");
+
+          if (isAllApproved) {
+            flowLO.innerHTML = `
+                <div class="timeline-step approved">
+                    <div class="timeline-dot"></div>
+                    <div class="d-flex align-items-center mb-1">
+                    <span class="fw-bold text-dark">執行關卡 · 物流課</span>
+                    <span class="badge badge-orange ms-auto">移倉中</span>
+                    </div>
+                    <div class="text-muted" style="font-size:0.75rem;">
+                    所有簽核關卡已完成，物流課執行庫存移倉作業中
+                    </div>
+                </div>
+                `;
+          } else {
+            flowLO.innerHTML = `<span class="text-muted">尚未完成所有簽核關卡，尚無執行進度</span>`;
+          }
+        } else {
+          flowLO.innerHTML = `<span class="text-muted">無執行進度</span>`;
+        }
+
+        // 彙總統計
+        const m = MOCK_DATA.master;
+        const scCount = MOCK_DATA.subOrders.filter(
+          (s) => s.type === "SC",
+        ).length;
+        const trCount = MOCK_DATA.subOrders.filter(
+          (s) => s.type === "TR",
+        ).length;
+        const rpCount = MOCK_DATA.subOrders.filter(
+          (s) => s.type === "RP",
+        ).length;
+
+        document.getElementById("masterSummaryBox").innerHTML = `
+        <div class="d-flex justify-content-between mb-1">
+          <span class="text-muted">主單ID：</span>
+          <span class="fw-bold font-monospace">${m.id}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-2 pb-2 border-bottom">
+          <span class="text-muted">外部單號：</span>
+          <span class="fw-medium font-monospace">${m.ordNo}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1">
+          <span><span class="badge bg-primary me-1">SC</span>狀況別調整單</span>
+          <span class="fw-bold">${scCount} 張</span>
+        </div>
+        <div class="d-flex justify-content-between mb-1">
+          <span><span class="badge bg-success me-1">TR</span>庫存移倉單</span>
+          <span class="fw-bold">${trCount} 張</span>
+        </div>
+        <div class="d-flex justify-content-between mb-2 pb-2 border-bottom">
+          <span><span class="badge bg-warning text-dark me-1">RP</span>更改包裝單</span>
+          <span class="fw-bold">${rpCount} 張</span>
+        </div>
+        <div class="d-flex justify-content-between text-primary fw-bold">
+          <span>主單明細總子單數</span>
+          <span>${MOCK_DATA.subOrders.length} 張</span>
+        </div>
+      `;
+      }
+
+      // ==================== 5. 模擬簽核操作 ====================
+      function handleApprove(action) {
+        const sub = MOCK_DATA.subOrders.find((s) => s.id === state.activeSubId);
+        if (!sub) return;
+        const pendingIdx = sub.approvals.findIndex(
+          (a) => a.status === "pending",
+        );
+        if (pendingIdx === -1) return;
+
+        const comment = document.getElementById("approvalComment").value.trim();
+        if (action === "reject" && !comment) {
+          alert("退回修改時請填寫簽核意見！");
+          return;
+        }
+
+        const nowStr = "2026-12-17 09:15";
+        const currentStep = sub.approvals[pendingIdx];
+        currentStep.time = nowStr;
+        currentStep.comment =
+          comment || (action === "approve" ? "同意核准" : "");
+
+        if (action === "approve") {
+          currentStep.status = "approved";
+          if (pendingIdx + 1 < sub.approvals.length) {
+            sub.approvals[pendingIdx + 1].status = "pending";
+            sub.statusText = `簽核中 (關卡 ${pendingIdx + 2}/${sub.approvals.length})`;
+            sub.statusBadge = "bg-primary";
+          } else {
+            sub.statusText = "已核准 (結案)";
+            sub.statusBadge = "bg-success";
+          }
+        } else {
+          currentStep.status = "rejected";
+          sub.statusText = "已退回修改";
+          sub.statusBadge = "bg-danger";
+        }
+
+        document.getElementById("approvalComment").value = "";
+        renderLeftPanel();
+        renderCenterView();
+        renderRightPanel();
+      }
+
+      // ==================== 6. 版面控制與拖曳寬度 ====================
+      function togglePanel(side) {
+        const panel = document.getElementById(
+          side === "left" ? "leftPanel" : "rightPanel",
+        );
+        panel.classList.toggle("collapsed");
+      }
+
+      function focusCenterMode() {
+        const left = document.getElementById("leftPanel");
+        const right = document.getElementById("rightPanel");
+        const isBothCollapsed =
+          left.classList.contains("collapsed") &&
+          right.classList.contains("collapsed");
+        if (isBothCollapsed) {
+          left.classList.remove("collapsed");
+          right.classList.remove("collapsed");
+        } else {
+          left.classList.add("collapsed");
+          right.classList.add("collapsed");
+        }
+      }
+
+      function setupResizer(resizerId, panelId, isLeft) {
+        const resizer = document.getElementById(resizerId);
+        const panel = document.getElementById(panelId);
+        let isResizing = false;
+
+        resizer.addEventListener("mousedown", (e) => {
+          if (panel.classList.contains("collapsed")) return;
+          isResizing = true;
+          resizer.classList.add("resizing");
+          document.body.style.cursor = "col-resize";
+          e.preventDefault();
+        });
+
+        document.addEventListener("mousemove", (e) => {
+          if (!isResizing) return;
+          if (isLeft) {
+            const w = e.clientX;
+            if (w >= 240 && w <= 550) panel.style.width = `${w}px`;
+          } else {
+            const w = window.innerWidth - e.clientX;
+            if (w >= 240 && w <= 480) panel.style.width = `${w}px`;
+          }
+        });
+
+        document.addEventListener("mouseup", () => {
+          if (isResizing) {
+            isResizing = false;
+            resizer.classList.remove("resizing");
+            document.body.style.cursor = "default";
+          }
+        });
+      }
+
+      // 初始化
+      window.addEventListener("DOMContentLoaded", () => {
+        setupResizer("leftResizer", "leftPanel", true);
+        setupResizer("rightResizer", "rightPanel", false);
+        renderLeftPanel();
+        renderCenterView();
+        renderRightPanel();
+      });
+    </script>
+  </body>
+</html>
